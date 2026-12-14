@@ -3,6 +3,17 @@
 - [実装計画](../_docs/individual-ownership-plan.md) の I01〜I05 を採用。現物 1 個に Ownership を 1 件作り、ID を現物に貼る想定。
 - [base](../base/README.md) と同じく、Item に共通情報を持たせる。所有者が同じでも個体ごとに Policy と Memo を設定できる。
 
+## base からの変更点
+
+| 対象 | base | 個体管理版 |
+| --- | --- | --- |
+| [Ownership](domain/ownership.go) | 同じ Item・所有者の現物を 1 件にまとめ、`Quantity` で管理 | 現物ごとに 1 件作り、固定の `ID` で識別。複合主キーと `Quantity` を廃止 |
+| [申請・貸出](usecase/lending.go) | `OwnershipKey` と数量を指定 | `OwnershipID` で 1 個体を指定。複数個は個別に申請・貸出 |
+| [在庫照会](usecase/ownership.go) | 所有総数から貸出中の数量を引く | 所有者別に有効な個体と貸出中の個体を数え、手元数を算出。即時貸出の可否は個体ごとに判定 |
+| 所有者変更 | 複合主キーが変わるため履歴の扱いは未決 | 個体 ID を維持し、申請時と貸出時の所有者をそれぞれ記録 |
+| [削除](usecase/item.go) | 完了履歴の保持方法は未決 | 個体を論理削除し、履歴を保持。Item 削除時は配下の個体も一括で論理削除 |
+| [二重貸出の防止](schema.sql) | 貸出中の合計数量を業務処理で検査 | 未返却の貸出を 1 個体につき最大 1 件に制限する UNIQUE 制約を追加 |
+
 ## モデルの関係
 
 ```mermaid
@@ -25,8 +36,7 @@ classDiagram
     }
 ```
 
-- 同じ個体の未返却の貸出は最大 1 件。[schema.sql](schema.sql) の生成列で、貸出中の OwnershipID だけを一意にする。
-- 所有者が変わっても個体 ID は固定。申請時の OwnerAtRequest と貸出時の OwnerAtCheckout を履歴に残す。
+- 過去の所有者は申請の `OwnerAtRequest` と貸出の `OwnerAtCheckout` から辿る。
 - 貸出中・申請中は所有者と Policy の変更、個体と親 Item の削除を拒否する。Memo は編集できる。
 
 ## 貸出フロー

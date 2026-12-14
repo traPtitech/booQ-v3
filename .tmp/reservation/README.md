@@ -1,8 +1,19 @@
 # booQ 期間予約モック
 
-- [base](../base/README.md) に [期間予約の設計案](../docs/reservation.md)（R01〜R05）を適用。
+- [base](../base/README.md) に [期間予約の設計案](../_docs/reservation.md)（R01〜R05）を適用。
 - 所有単位は `(ItemID, OwnerKind, OwnerID)`。同じ物品でも所有者ごとに空きを計算する。
 - ユーザーは外部 ID で参照。認可は全許可。DB 接続・排他制御・テストは対象外。
+
+## base からの変更点
+
+| 対象 | base | 期間予約版 |
+| --- | --- | --- |
+| [申請・承認](domain/transaction_request.go) | 承認すると貸出開始 | `StartsAt` で申請を区別。通常申請は承認で貸出開始、予約申請は承認で予約確定 |
+| [予約・受取](usecase/reservation.go) | 今すぐ借りる操作のみ | `Reservation` を追加。期間と数量を指定して確定し、受取時に貸出を作成。受取前は取消・失効が可能 |
+| [在庫判定](domain/availability.go) | 現在の未返却数から残数を判定 | 直接貸出・通常申請の承認でも返却予定までの確定予約を考慮。受取時は手元数を確認 |
+| [所有設定・削除](usecase/ownership.go) | 減数時は未返却数、削除時は未返却と申請中の有無を確認 | 減数時は将来の最大同時使用数も確認。確定予約があれば Policy 変更と削除を拒否 |
+| [詳細・検索](domain/item.go) | 貸出中の借り手で検索 | 個々の Ownership に予約一覧を追加し、`ReservedBy` で予約者を検索可能に |
+| [履歴の参照](schema.sql) | 申請経由の貸出は `RequestID` で申請を参照 | `reservations` テーブルを追加。予約経由の貸出は `ReservationID` で予約を参照 |
 
 ## モデルの関係
 
