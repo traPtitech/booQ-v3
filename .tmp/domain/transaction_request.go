@@ -22,7 +22,7 @@ type TransactionRequest struct {
 	Status           RequestStatus
 	CreatedAt        time.Time
 	DecidedAt        *time.Time
-	DecidedBy        string // 許可した人 所有者 or Groupなら管理者
+	DecidedBy        string // 承認・拒否・取消を行ったユーザー
 	ReplyMessage     string
 }
 
@@ -55,15 +55,6 @@ func NewRequest(
 	}, nil
 }
 
-func (r *TransactionRequest) decide(status RequestStatus, actor string, message string, now time.Time) error {
-	if r.Status != Pending {
-		return ErrInvalidState
-	}
-
-	r.Status, r.DecidedBy, r.ReplyMessage, r.DecidedAt = status, actor, message, &now
-	return nil
-}
-
 func (r *TransactionRequest) Approve(actor string, message string, now time.Time) (*Transaction, error) {
 	if r.Status != Pending {
 		return nil, ErrInvalidState
@@ -84,19 +75,38 @@ func (r *TransactionRequest) Approve(actor string, message string, now time.Time
 		return nil, err
 	}
 
-	if err := r.decide(Approved, actor, message, now); err != nil {
-		return nil, err
-	}
+	r.Status = Approved
+	r.DecidedAt = &now
+	r.DecidedBy = actor
+	r.ReplyMessage = message
 
 	return loan, nil
 }
 
 func (r *TransactionRequest) Reject(actor string, message string, now time.Time) error {
-	return r.decide(Rejected, actor, message, now)
+	if r.Status != Pending {
+		return ErrInvalidState
+	}
+
+	r.Status = Rejected
+	r.DecidedAt = &now
+	r.DecidedBy = actor
+	r.ReplyMessage = message
+
+	return nil
 }
 
 func (r *TransactionRequest) Cancel(actor string, now time.Time) error {
-	return r.decide(Cancelled, actor, "", now)
+	if r.Status != Pending {
+		return ErrInvalidState
+	}
+
+	r.Status = Cancelled
+	r.DecidedAt = &now
+	r.DecidedBy = actor
+	r.ReplyMessage = ""
+
+	return nil
 }
 
 type RequestRepository interface {
