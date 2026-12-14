@@ -4,6 +4,35 @@
 - 所有単位は `(ItemID, OwnerKind, OwnerID)`。同じ物品でも所有者ごとに空きを計算する。
 - ユーザーは外部 ID で参照。認可は全許可。DB 接続・排他制御・テストは対象外。
 
+## モデルの関係
+
+```mermaid
+classDiagram
+    Item "1" <-- "0..*" Ownership : ItemID
+    Ownership *-- OwnerRef
+    OwnerRef ..> User : kind=user
+    OwnerRef ..> Group : kind=group
+    Ownership "1" <-- "0..*" TransactionRequest : OwnershipKey
+    Ownership "1" <-- "0..*" Reservation : OwnershipKey
+    Ownership "1" <-- "0..*" Transaction : OwnershipKey
+    TransactionRequest "0..1" <-- "0..1" Reservation : RequestID
+    TransactionRequest "0..1" <-- "0..1" Transaction : RequestID
+    Reservation "0..1" <-- "0..1" Transaction : ReservationID
+    Item "1" <-- "0..*" Like : ItemID
+    Item "1" <-- "0..*" Comment : ItemID
+    Item "1" <-- "0..*" Tag : ItemID
+    class File {
+        ID
+        Name
+        MimeType
+        CreatedAt
+    }
+```
+
+- 承認した申請 1 件から、通常申請なら貸出 1 件、予約申請なら予約 1 件が生まれる。
+- 予約経由の貸出は `ReservationID` だけを持ち、元の申請は `Reservation.RequestID` から辿る。
+- 申請も予約も経ない直接貸出では、`RequestID` と `ReservationID` はどちらも未設定。
+
 ## 申請から返却まで
 
 ```mermaid
