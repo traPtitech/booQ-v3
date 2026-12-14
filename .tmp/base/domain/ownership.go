@@ -65,7 +65,7 @@ func (o Ownership) RequirePolicy(policy LendingPolicy) error {
 	return nil
 }
 
-// quantity: 借りたい数
+// @param quantity: 借りたい数
 func (o Ownership) CheckQuantity(quantity int, borrowed int) error {
 	if quantity <= 0 {
 		return ErrInvalidQuantity

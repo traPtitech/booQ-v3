@@ -13,6 +13,7 @@ type LendingUseCase struct {
 }
 
 // now はフローを説明するために引数で渡す。Clock や実行環境は作らない。
+// PolicyがImmediateのものを借りる
 func (u LendingUseCase) Borrow(
 	ownershipKey domain.OwnershipKey,
 	borrowerID string,

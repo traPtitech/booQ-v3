@@ -12,8 +12,10 @@ const (
 )
 
 type TransactionRequest struct {
-	ID               int
-	OwnershipKey     OwnershipKey
+	ID           int
+	OwnershipKey OwnershipKey
+
+	// リクエストを送る側
 	BorrowerID       string
 	Quantity         int
 	Purpose          string
@@ -21,9 +23,11 @@ type TransactionRequest struct {
 	BorrowInClubRoom bool
 	Status           RequestStatus
 	CreatedAt        time.Time
-	DecidedAt        *time.Time
-	DecidedBy        string // 承認・拒否・取消を行ったユーザー
-	ReplyMessage     string
+
+	// 返答側
+	DecidedAt    *time.Time
+	DecidedBy    string
+	ReplyMessage string
 }
 
 func NewRequest(
