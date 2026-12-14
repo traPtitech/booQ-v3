@@ -1,0 +1,50 @@
+# booQ 期間予約モック
+
+- [base](../base/README.md) に [期間予約の設計案](../docs/reservation.md)（R01〜R05）を適用。
+- 所有単位は `(ItemID, OwnerKind, OwnerID)`。同じ物品でも所有者ごとに空きを計算する。
+- ユーザーは外部 ID で参照。認可は全許可。DB 接続・排他制御・テストは対象外。
+
+## 申請から返却まで
+
+```mermaid
+flowchart LR
+    N[今借りる] -->|Immediate| T[Transaction / 貸出中]
+    N -->|ApprovalRequired| Q[TransactionRequest / 通常申請]
+    Q -->|承認| T
+    F[期間を指定] -->|Immediate| R[Reservation / 確定]
+    F -->|ApprovalRequired| P[TransactionRequest / 予約申請]
+    P -->|開始前に承認| R
+    R -->|期間内に受取| T
+    R -->|取消・失効| X[予約枠を解放]
+    T -->|全量返却| Y[返却済み]
+```
+
+- 申請中は数量を確保しない。未承認の予約申請は開始時、未受取の予約は終了時に失効する。
+- 受取時に実物が不足した場合は予約を維持。終了時刻まで再試行できる。
+- 有効な申請・確定予約がある間は Policy を変更できない。所有者移転後の履歴は未決。
+
+## 在庫の判定
+
+- 手元の数量は所有総数から未返却数を引く。受取時はこの数量を使う。
+- 期間の空きは所有総数から `[開始, 終了)` の最大同時使用数を引く。延滞分は返却まで数える。
+- 例として総数 3 台で 10〜11 時と 11〜12 時に各 2 台の予約があれば、10〜12 時に追加で貸せるのは 1 台。
+
+## 実装の対応
+
+```mermaid
+flowchart TD
+    L[LendingUseCase] --> I[Inventory]
+    O[OwnershipUseCase] --> I
+    R[ReservationUseCase] --> I
+    I --> A[Ownership.AvailabilityForPeriod]
+    I --> D[domain の Repository インターフェース]
+    R --> Q[TransactionRequest]
+    L --> Q
+    Q -->|予約承認| B[Reservation]
+    Q -->|通常承認| T[Transaction]
+    B -->|受取| T
+```
+
+- [予約操作](usecase/reservation.go)・[通常貸出と共通の申請取消・拒否・返却](usecase/lending.go)
+- [在庫照会と所有設定](usecase/ownership.go)・[期間の集計](domain/availability.go)・[予約の状態遷移](domain/reservation.go)
+- [概念スキーマ](schema.sql) では通常申請を貸出から、予約申請を予約から参照する。
