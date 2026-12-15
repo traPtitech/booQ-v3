@@ -9,6 +9,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // ServerInterface represents all server handlers.
@@ -18,58 +19,64 @@ type ServerInterface interface {
 	PostFile(ctx echo.Context) error
 	// GetFile 画像ファイルをダウンロードします。
 	// (GET /files/{fileId})
-	GetFile(ctx echo.Context, fileId FileIdInPath) error
+	GetFile(ctx echo.Context, fileId string) error
 	// GetItems 物品の一覧を取得します。
 	// (GET /items)
 	GetItems(ctx echo.Context, params GetItemsParams) error
-	// PostItem 物品を新しく登録します。
+	// PostItem 物品を登録します。
 	// (POST /items)
 	PostItem(ctx echo.Context) error
 	// DeleteItem 物品を削除します。
 	// (DELETE /items/{itemId})
-	DeleteItem(ctx echo.Context, itemId ItemIdInPath) error
-	// GetItem 物品の詳細情報を取得します。
+	DeleteItem(ctx echo.Context, itemId int) error
+	// GetItemDetail 物品の詳細を取得します。
 	// (GET /items/{itemId})
-	GetItem(ctx echo.Context, itemId ItemIdInPath) error
-	// EditItem 物品の情報を変更します。
+	GetItemDetail(ctx echo.Context, itemId int) error
+	// PatchItem 物品の情報を更新します。
 	// (PATCH /items/{itemId})
-	EditItem(ctx echo.Context, itemId ItemIdInPath) error
-	// PostBorrowEquipment 備品を借ります。
-	// (POST /items/{itemId}/borrowing/equipment)
-	PostBorrowEquipment(ctx echo.Context, itemId ItemIdInPath) error
-	// PostBorrowEquipmentReturn 備品を返します。
-	// (POST /items/{itemId}/borrowing/equipment/{borrowingId}/return)
-	PostBorrowEquipmentReturn(ctx echo.Context, itemId ItemIdInPath, borrowingId BorrowingIdInPath) error
-	// PostComment コメントを新規作成します。
+	PatchItem(ctx echo.Context, itemId int) error
+	// PostComment 物品にコメントを投稿します。
 	// (POST /items/{itemId}/comments)
-	PostComment(ctx echo.Context, itemId ItemIdInPath) error
-	// RemoveLike 物品のいいねを取り消します。
+	PostComment(ctx echo.Context, itemId int) error
+	// DeleteLike 物品のいいねを解除します。
 	// (DELETE /items/{itemId}/likes)
-	RemoveLike(ctx echo.Context, itemId ItemIdInPath) error
-	// AddLike 物品にいいねをつけます。
+	DeleteLike(ctx echo.Context, itemId int) error
+	// PostLike 物品にいいねをします。
 	// (POST /items/{itemId}/likes)
-	AddLike(ctx echo.Context, itemId ItemIdInPath) error
-	// PostItemOwners 物品の所有者を追加します。
-	// (POST /items/{itemId}/owners)
-	PostItemOwners(ctx echo.Context, itemId ItemIdInPath) error
-	// DeleteItemOwners 物品の所有者を削除します
-	// (DELETE /items/{itemId}/owners/{ownershipId})
-	DeleteItemOwners(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath) error
-	// EditItemOwners 物品の所有者を編集します。(所有者と管理者のみ)
-	// (PATCH /items/{itemId}/owners/{ownershipId})
-	EditItemOwners(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath) error
-	// PostBorrow 個人所有物を「借りたい」と意見表明します。
-	// (POST /items/{itemId}/owners/{ownershipId}/borrowings)
-	PostBorrow(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath) error
-	// GetBorrowingById 個人所有物を借りたいという要望を取得します。 (○○日に借りたい、○○日に返す予定、など)
-	// (GET /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId})
-	GetBorrowingById(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath, borrowingId BorrowingIdInPath) error
-	// PostBorrowReply 個人所有物を○○日まで借りたいという要望に対して返答します。
-	// (POST /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId}/reply)
-	PostBorrowReply(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath, borrowingId BorrowingIdInPath) error
-	// PostReturn 個人所有物を返します。
-	// (POST /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId}/return)
-	PostReturn(ctx echo.Context, itemId ItemIdInPath, ownershipId OwnershipIdInPath, borrowingId BorrowingIdInPath) error
+	PostLike(ctx echo.Context, itemId int) error
+	// DeleteOwnership 物品の所有者を削除します。
+	// (DELETE /items/{itemId}/ownerships)
+	DeleteOwnership(ctx echo.Context, itemId int, params DeleteOwnershipParams) error
+	// PatchOwnership 物品の所有者情報を更新します。
+	// (PATCH /items/{itemId}/ownerships)
+	PatchOwnership(ctx echo.Context, itemId int, params PatchOwnershipParams) error
+	// PostOwnership 物品の所有者を登録します。
+	// (POST /items/{itemId}/ownerships)
+	PostOwnership(ctx echo.Context, itemId int) error
+	// GetBorrowRequests 物品の貸出申請を取得します。
+	// (GET /transaction-requests)
+	GetBorrowRequests(ctx echo.Context, params GetBorrowRequestsParams) error
+	// PostBorrowRequest 物品を借りる申請をします（貸出申請が必要なもの）
+	// (POST /transaction-requests)
+	PostBorrowRequest(ctx echo.Context) error
+	// PostBorrowRequestApprove 物品の貸出申請を承認します。
+	// (POST /transaction-requests/{requestId}/approve)
+	PostBorrowRequestApprove(ctx echo.Context, requestId openapi_types.UUID) error
+	// PostBorrowRequestCancel 物品の貸出申請をキャンセルします。
+	// (POST /transaction-requests/{requestId}/cancel)
+	PostBorrowRequestCancel(ctx echo.Context, requestId openapi_types.UUID) error
+	// PostBorrowRequestReject 物品の貸出申請を拒否します。
+	// (POST /transaction-requests/{requestId}/reject)
+	PostBorrowRequestReject(ctx echo.Context, requestId openapi_types.UUID) error
+	// GetTransactions 物品の貸出履歴を取得します。
+	// (GET /transactions)
+	GetTransactions(ctx echo.Context, params GetTransactionsParams) error
+	// PostBorrow 物品を借ります（貸出申請が必要ないもの）
+	// (POST /transactions)
+	PostBorrow(ctx echo.Context) error
+	// PostReturn 物品を返却します。
+	// (POST /transactions/{transactionId}/return)
+	PostReturn(ctx echo.Context, transactionId openapi_types.UUID) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -90,9 +97,9 @@ func (w *ServerInterfaceWrapper) PostFile(ctx echo.Context) error {
 func (w *ServerInterfaceWrapper) GetFile(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "fileId" -------------
-	var fileId FileIdInPath
+	var fileId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", ctx.Param("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", ctx.Param("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter fileId: %s", err))
 	}
@@ -182,7 +189,7 @@ func (w *ServerInterfaceWrapper) PostItem(ctx echo.Context) error {
 func (w *ServerInterfaceWrapper) DeleteItem(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -194,11 +201,11 @@ func (w *ServerInterfaceWrapper) DeleteItem(ctx echo.Context) error {
 	return err
 }
 
-// GetItem converts echo context to params.
-func (w *ServerInterfaceWrapper) GetItem(ctx echo.Context) error {
+// GetItemDetail converts echo context to params.
+func (w *ServerInterfaceWrapper) GetItemDetail(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -206,15 +213,15 @@ func (w *ServerInterfaceWrapper) GetItem(ctx echo.Context) error {
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.GetItem(ctx, itemId)
+	err = w.Handler.GetItemDetail(ctx, itemId)
 	return err
 }
 
-// EditItem converts echo context to params.
-func (w *ServerInterfaceWrapper) EditItem(ctx echo.Context) error {
+// PatchItem converts echo context to params.
+func (w *ServerInterfaceWrapper) PatchItem(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -222,47 +229,7 @@ func (w *ServerInterfaceWrapper) EditItem(ctx echo.Context) error {
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.EditItem(ctx, itemId)
-	return err
-}
-
-// PostBorrowEquipment converts echo context to params.
-func (w *ServerInterfaceWrapper) PostBorrowEquipment(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostBorrowEquipment(ctx, itemId)
-	return err
-}
-
-// PostBorrowEquipmentReturn converts echo context to params.
-func (w *ServerInterfaceWrapper) PostBorrowEquipmentReturn(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// ------------- Path parameter "borrowingId" -------------
-	var borrowingId BorrowingIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "borrowingId", ctx.Param("borrowingId"), &borrowingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter borrowingId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostBorrowEquipmentReturn(ctx, itemId, borrowingId)
+	err = w.Handler.PatchItem(ctx, itemId)
 	return err
 }
 
@@ -270,7 +237,7 @@ func (w *ServerInterfaceWrapper) PostBorrowEquipmentReturn(ctx echo.Context) err
 func (w *ServerInterfaceWrapper) PostComment(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -282,11 +249,11 @@ func (w *ServerInterfaceWrapper) PostComment(ctx echo.Context) error {
 	return err
 }
 
-// RemoveLike converts echo context to params.
-func (w *ServerInterfaceWrapper) RemoveLike(ctx echo.Context) error {
+// DeleteLike converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteLike(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -294,15 +261,15 @@ func (w *ServerInterfaceWrapper) RemoveLike(ctx echo.Context) error {
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.RemoveLike(ctx, itemId)
+	err = w.Handler.DeleteLike(ctx, itemId)
 	return err
 }
 
-// AddLike converts echo context to params.
-func (w *ServerInterfaceWrapper) AddLike(ctx echo.Context) error {
+// PostLike converts echo context to params.
+func (w *ServerInterfaceWrapper) PostLike(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
@@ -310,191 +277,233 @@ func (w *ServerInterfaceWrapper) AddLike(ctx echo.Context) error {
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.AddLike(ctx, itemId)
+	err = w.Handler.PostLike(ctx, itemId)
 	return err
 }
 
-// PostItemOwners converts echo context to params.
-func (w *ServerInterfaceWrapper) PostItemOwners(ctx echo.Context) error {
+// DeleteOwnership converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteOwnership(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteOwnershipParams
+	// ------------- Required query parameter "ownerKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ownerKind", ctx.QueryParams(), &params.OwnerKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerKind: %s", err))
+	}
+
+	// ------------- Required query parameter "ownerId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ownerId", ctx.QueryParams(), &params.OwnerId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerId: %s", err))
+	}
+
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostItemOwners(ctx, itemId)
+	err = w.Handler.DeleteOwnership(ctx, itemId, params)
 	return err
 }
 
-// DeleteItemOwners converts echo context to params.
-func (w *ServerInterfaceWrapper) DeleteItemOwners(ctx echo.Context) error {
+// PatchOwnership converts echo context to params.
+func (w *ServerInterfaceWrapper) PatchOwnership(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
 	}
 
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PatchOwnershipParams
+	// ------------- Required query parameter "ownerKind" -------------
 
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ownerKind", ctx.QueryParams(), &params.OwnerKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerKind: %s", err))
+	}
+
+	// ------------- Required query parameter "ownerId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ownerId", ctx.QueryParams(), &params.OwnerId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerId: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.DeleteItemOwners(ctx, itemId, ownershipId)
+	err = w.Handler.PatchOwnership(ctx, itemId, params)
 	return err
 }
 
-// EditItemOwners converts echo context to params.
-func (w *ServerInterfaceWrapper) EditItemOwners(ctx echo.Context) error {
+// PostOwnership converts echo context to params.
+func (w *ServerInterfaceWrapper) PostOwnership(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	var itemId int
 
 	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
 	}
 
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostOwnership(ctx, itemId)
+	return err
+}
 
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+// GetBorrowRequests converts echo context to params.
+func (w *ServerInterfaceWrapper) GetBorrowRequests(ctx echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBorrowRequestsParams
+	// ------------- Optional query parameter "itemId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "itemId", ctx.QueryParams(), &params.ItemId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
+	}
+
+	// ------------- Optional query parameter "ownerKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ownerKind", ctx.QueryParams(), &params.OwnerKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerKind: %s", err))
+	}
+
+	// ------------- Optional query parameter "ownerId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ownerId", ctx.QueryParams(), &params.OwnerId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownerId: %s", err))
+	}
+
+	// ------------- Optional query parameter "borrowerId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "borrowerId", ctx.QueryParams(), &params.BorrowerId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter borrowerId: %s", err))
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", ctx.QueryParams(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter status: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.EditItemOwners(ctx, itemId, ownershipId)
+	err = w.Handler.GetBorrowRequests(ctx, params)
+	return err
+}
+
+// PostBorrowRequest converts echo context to params.
+func (w *ServerInterfaceWrapper) PostBorrowRequest(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostBorrowRequest(ctx)
+	return err
+}
+
+// PostBorrowRequestApprove converts echo context to params.
+func (w *ServerInterfaceWrapper) PostBorrowRequestApprove(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", ctx.Param("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter requestId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostBorrowRequestApprove(ctx, requestId)
+	return err
+}
+
+// PostBorrowRequestCancel converts echo context to params.
+func (w *ServerInterfaceWrapper) PostBorrowRequestCancel(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", ctx.Param("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter requestId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostBorrowRequestCancel(ctx, requestId)
+	return err
+}
+
+// PostBorrowRequestReject converts echo context to params.
+func (w *ServerInterfaceWrapper) PostBorrowRequestReject(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", ctx.Param("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter requestId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostBorrowRequestReject(ctx, requestId)
+	return err
+}
+
+// GetTransactions converts echo context to params.
+func (w *ServerInterfaceWrapper) GetTransactions(ctx echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTransactionsParams
+	// ------------- Optional query parameter "itemId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "itemId", ctx.QueryParams(), &params.ItemId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetTransactions(ctx, params)
 	return err
 }
 
 // PostBorrow converts echo context to params.
 func (w *ServerInterfaceWrapper) PostBorrow(ctx echo.Context) error {
 	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
-	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostBorrow(ctx, itemId, ownershipId)
-	return err
-}
-
-// GetBorrowingById converts echo context to params.
-func (w *ServerInterfaceWrapper) GetBorrowingById(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
-	}
-
-	// ------------- Path parameter "borrowingId" -------------
-	var borrowingId BorrowingIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "borrowingId", ctx.Param("borrowingId"), &borrowingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter borrowingId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.GetBorrowingById(ctx, itemId, ownershipId, borrowingId)
-	return err
-}
-
-// PostBorrowReply converts echo context to params.
-func (w *ServerInterfaceWrapper) PostBorrowReply(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
-	}
-
-	// ------------- Path parameter "borrowingId" -------------
-	var borrowingId BorrowingIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "borrowingId", ctx.Param("borrowingId"), &borrowingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter borrowingId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostBorrowReply(ctx, itemId, ownershipId, borrowingId)
+	err = w.Handler.PostBorrow(ctx)
 	return err
 }
 
 // PostReturn converts echo context to params.
 func (w *ServerInterfaceWrapper) PostReturn(ctx echo.Context) error {
 	var err error
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemIdInPath
+	// ------------- Path parameter "transactionId" -------------
+	var transactionId openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "transactionId", ctx.Param("transactionId"), &transactionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
-	}
-
-	// ------------- Path parameter "ownershipId" -------------
-	var ownershipId OwnershipIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownershipId", ctx.Param("ownershipId"), &ownershipId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ownershipId: %s", err))
-	}
-
-	// ------------- Path parameter "borrowingId" -------------
-	var borrowingId BorrowingIdInPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "borrowingId", ctx.Param("borrowingId"), &borrowingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter borrowingId: %s", err))
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter transactionId: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.PostReturn(ctx, itemId, ownershipId, borrowingId)
+	err = w.Handler.PostReturn(ctx, transactionId)
 	return err
 }
 
@@ -548,20 +557,22 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/items", wrapper.GetItems, options.OperationMiddlewares["getItems"]...)
 	router.POST(options.BaseURL+"/items", wrapper.PostItem, options.OperationMiddlewares["postItem"]...)
 	router.DELETE(options.BaseURL+"/items/:itemId", wrapper.DeleteItem, options.OperationMiddlewares["deleteItem"]...)
-	router.GET(options.BaseURL+"/items/:itemId", wrapper.GetItem, options.OperationMiddlewares["getItem"]...)
-	router.PATCH(options.BaseURL+"/items/:itemId", wrapper.EditItem, options.OperationMiddlewares["editItem"]...)
+	router.GET(options.BaseURL+"/items/:itemId", wrapper.GetItemDetail, options.OperationMiddlewares["getItemDetail"]...)
+	router.PATCH(options.BaseURL+"/items/:itemId", wrapper.PatchItem, options.OperationMiddlewares["patchItem"]...)
 	router.POST(options.BaseURL+"/items/:itemId/comments", wrapper.PostComment, options.OperationMiddlewares["postComment"]...)
-	router.POST(options.BaseURL+"/items/:itemId/owners", wrapper.PostItemOwners, options.OperationMiddlewares["postItemOwners"]...)
-	router.DELETE(options.BaseURL+"/items/:itemId/owners/:ownershipId", wrapper.DeleteItemOwners, options.OperationMiddlewares["deleteItemOwners"]...)
-	router.PATCH(options.BaseURL+"/items/:itemId/owners/:ownershipId", wrapper.EditItemOwners, options.OperationMiddlewares["editItemOwners"]...)
-	router.POST(options.BaseURL+"/items/:itemId/borrowing/equipment", wrapper.PostBorrowEquipment, options.OperationMiddlewares["postBorrowEquipment"]...)
-	router.POST(options.BaseURL+"/items/:itemId/borrowing/equipment/:borrowingId/return", wrapper.PostBorrowEquipmentReturn, options.OperationMiddlewares["postBorrowEquipmentReturn"]...)
-	router.POST(options.BaseURL+"/items/:itemId/owners/:ownershipId/borrowings", wrapper.PostBorrow, options.OperationMiddlewares["postBorrow"]...)
-	router.GET(options.BaseURL+"/items/:itemId/owners/:ownershipId/borrowings/:borrowingId", wrapper.GetBorrowingById, options.OperationMiddlewares["getBorrowingById"]...)
-	router.POST(options.BaseURL+"/items/:itemId/owners/:ownershipId/borrowings/:borrowingId/reply", wrapper.PostBorrowReply, options.OperationMiddlewares["postBorrowReply"]...)
-	router.POST(options.BaseURL+"/items/:itemId/owners/:ownershipId/borrowings/:borrowingId/return", wrapper.PostReturn, options.OperationMiddlewares["postReturn"]...)
-	router.DELETE(options.BaseURL+"/items/:itemId/likes", wrapper.RemoveLike, options.OperationMiddlewares["removeLike"]...)
-	router.POST(options.BaseURL+"/items/:itemId/likes", wrapper.AddLike, options.OperationMiddlewares["addLike"]...)
+	router.DELETE(options.BaseURL+"/items/:itemId/likes", wrapper.DeleteLike, options.OperationMiddlewares["deleteLike"]...)
+	router.POST(options.BaseURL+"/items/:itemId/likes", wrapper.PostLike, options.OperationMiddlewares["postLike"]...)
+	router.DELETE(options.BaseURL+"/items/:itemId/ownerships", wrapper.DeleteOwnership, options.OperationMiddlewares["deleteOwnership"]...)
+	router.PATCH(options.BaseURL+"/items/:itemId/ownerships", wrapper.PatchOwnership, options.OperationMiddlewares["patchOwnership"]...)
+	router.POST(options.BaseURL+"/items/:itemId/ownerships", wrapper.PostOwnership, options.OperationMiddlewares["postOwnership"]...)
+	router.GET(options.BaseURL+"/transactions", wrapper.GetTransactions, options.OperationMiddlewares["getTransactions"]...)
+	router.POST(options.BaseURL+"/transactions", wrapper.PostBorrow, options.OperationMiddlewares["postBorrow"]...)
+	router.GET(options.BaseURL+"/transaction-requests", wrapper.GetBorrowRequests, options.OperationMiddlewares["getBorrowRequests"]...)
+	router.POST(options.BaseURL+"/transaction-requests", wrapper.PostBorrowRequest, options.OperationMiddlewares["postBorrowRequest"]...)
+	router.POST(options.BaseURL+"/transaction-requests/:requestId/approve", wrapper.PostBorrowRequestApprove, options.OperationMiddlewares["postBorrowRequestApprove"]...)
+	router.POST(options.BaseURL+"/transaction-requests/:requestId/reject", wrapper.PostBorrowRequestReject, options.OperationMiddlewares["postBorrowRequestReject"]...)
+	router.POST(options.BaseURL+"/transaction-requests/:requestId/cancel", wrapper.PostBorrowRequestCancel, options.OperationMiddlewares["postBorrowRequestCancel"]...)
+	router.POST(options.BaseURL+"/transactions/:transactionId/return", wrapper.PostReturn, options.OperationMiddlewares["postReturn"]...)
 	router.POST(options.BaseURL+"/files", wrapper.PostFile, options.OperationMiddlewares["postFile"]...)
 	router.GET(options.BaseURL+"/files/:fileId", wrapper.GetFile, options.OperationMiddlewares["getFile"]...)
 
