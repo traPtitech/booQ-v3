@@ -23,7 +23,7 @@ tags:
     description: "物品のいいねに関するAPI"
   - name: "owners"
     description: "物品の所有者に関するAPI"
-  - name: "borrows"
+  - name: "transactions"
     description: "物品を借りるフローに関するAPI"
   - name: "files"
     description: "画像アップロードに関するAPI"
@@ -31,7 +31,7 @@ tags:
 paths:
   /items:
     get:
-      operationId: getItems
+      operationId: "getItems"
       tags:
         - "items"
       summary: "物品の一覧を取得します。"
@@ -80,68 +80,23 @@ paths:
           name: "sortby"
           in: "query"
           description: "何の要素でソートするか"
-
       responses:
         "200":
           description: "OK"
           content:
             application/json:
               schema:
-                type: "array"
+                type: array
                 items:
-                  $ref: "#/components/schemas/itemSummary"
+                  $ref: "#/components/schemas/item"
         "400":
-          description: リクエストが不正です
+          description: "リクエストが不正です。"
     post:
-      operationId: postItem
+      operationId: "postItem"
       tags:
         - "items"
-      summary: "物品を新しく登録します。"
+      summary: "物品を登録します。"
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: "array"
-              items:
-                $ref: "#/components/schemas/itemPostRequest"
-      responses:
-        "201":
-          description: "Created"
-          content:
-            application/json:
-              schema:
-                type: "array"
-                items:
-                  $ref: "#/components/schemas/itemPosted"
-        "400":
-          description: "リクエストボディが不正です。"
-        "403":
-          description: "権限がありません"
-  /items/{itemId}:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-    get:
-      operationId: getItem
-      tags:
-        - "items"
-      summary: "物品の詳細情報を取得します。"
-      responses:
-        "200":
-          description: "OK"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/itemDetail"
-        "404":
-          description: "アイテムが存在しません"
-    patch:
-      operationId: editItem
-      tags:
-        - "items"
-      summary: "物品の情報を変更します。"
-      requestBody:
-        required: true
         content:
           application/json:
             schema:
@@ -154,174 +109,257 @@ paths:
               schema:
                 $ref: "#/components/schemas/item"
         "400":
-          description: "リクエストボディが不正です。"
-        "404":
-          description: "アイテムが存在しません"
-    delete:
-      operationId: deleteItem
+          description: "リクエストが不正です。"
+  /items/{itemId}:
+    get:
+      operationId: "getItemDetail"
       tags:
         - "items"
-      summary: "物品を削除します。"
+      summary: "物品の詳細を取得します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
       responses:
         "200":
           description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/itemDetail"
+        "400":
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/comments:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-    post:
-      operationId: postComment
+          description: "指定された物品は存在しません。"
+    patch:
+      operationId: "patchItem"
       tags:
-        - "comments"
-      summary: "コメントを新規作成します。"
+        - "items"
+      summary: "物品の情報を更新します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/postComment"
+              $ref: "#/components/schemas/itemPostRequest"
       responses:
-        "201":
-          description: "Created"
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/item"
+        "400":
+          description: "リクエストが不正です。"
+        "404":
+          description: "指定された物品は存在しません。"
+    delete:
+      operationId: "deleteItem"
+      tags:
+        - "items"
+      summary: "物品を削除します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
+      responses:
+        "200":
+          description: "OK"
+        "400":
+          description: "リクエストが不正です。"
+        "404":
+          description: "指定された物品は存在しません。"
+  /items/{itemId}/comments:
+    post:
+      operationId: "postComment"
+      tags:
+        - "comments"
+      summary: "物品にコメントを投稿します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/comment"
+      responses:
+        "200":
+          description: "OK"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/comment"
         "400":
-          description: "リクエストボディが不正です。"
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/owners:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
+          description: "指定された物品は存在しません。"
+  /items/{itemId}/likes:
     post:
-      operationId: postItemOwners
+      operationId: "postLike"
       tags:
-        - "owners"
-      summary: "物品の所有者を追加します。"
-      description: "他者の所有権を操作する場合は権限が必要です。"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/postOwnership"
-      responses:
-        "201":
-          description: "Created"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ownership"
-        "403":
-          description: "権限がありません。"
-        "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/owners/{ownershipId}:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/ownershipIdInPath"
-    patch:
-      operationId: editItemOwners
-      tags:
-        - "owners"
-      summary: "物品の所有者を編集します。(所有者と管理者のみ)"
-      description: "他者の所有権を操作する場合は権限が必要です。"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/postOwnership"
+        - "likes"
+      summary: "物品にいいねをします。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
       responses:
         "200":
           description: "OK"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ownership"
-        "403":
-          description: "権限がありません。"
+                $ref: "#/components/schemas/like"
+        "400":
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
+          description: "指定された物品は存在しません。"
     delete:
-      operationId: deleteItemOwners
+      operationId: "deleteLike"
       tags:
-        - "owners"
-      summary: "物品の所有者を削除します"
-      description: "他者の所有権を操作する場合は権限が必要です。"
+        - "likes"
+      summary: "物品のいいねを解除します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
       responses:
         "200":
           description: "OK"
-        "403":
-          description: "権限がありません。"
+        "400":
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/borrowing/equipment:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
+          description: "指定された物品は存在しません。"
+  /items/{itemId}/ownerships:
     post:
-      operationId: postBorrowEquipment
+      operationId: "postOwnership"
       tags:
-        - "borrows"
-      summary: "備品を借ります。"
+        - "owners"
+      summary: "物品の所有者を登録します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/borrowRequestEquipment"
+              $ref: "#/components/schemas/ownership"
       responses:
-        "201":
-          description: "Created"
+        "200":
+          description: "OK"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/borrowRequestEquipment"
+                $ref: "#/components/schemas/ownership"
         "400":
-          description: "リクエストボディが不正です。"
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/borrowing/equipment/{borrowingId}/return:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/borrowingIdInPath"
-    post:
-      operationId: postBorrowEquipmentReturn
+          description: "指定された物品は存在しません。"
+    patch:
+      operationId: "patchOwnership"
       tags:
-        - "borrows"
-      summary: "備品を返します。"
+        - "owners"
+      summary: "物品の所有者情報を更新します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
+        - schema:
+            type: "string"
+          name: "ownerKind"
+          in: "query"
+          required: true
+          description: "所有者の種類(user or group)"
+        - schema:
+            type: "string"
+          name: "ownerId"
+          in: "query"
+          required: true
+          description: "所有者のID"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/borrowReturn"
+              $ref: "#/components/schemas/ownership"
       responses:
-        "201":
-          description: "Created"
+        "200":
+          description: "OK"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/borrowReturn"
+                $ref: "#/components/schemas/ownership"
         "400":
-          description: "リクエストボディが不正です。"
-        "403":
-          description: "他のユーザーの貸出は返却できません"
+          description: "リクエストが不正です。"
         "404":
-          description: "貸出が存在しないか、指定されたアイテムの貸出ではありません"
-  /items/{itemId}/owners/{ownershipId}/borrowings:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/ownershipIdInPath"
-    post:
-      operationId: postBorrow
+          description: "指定された物品は存在しません。"
+    delete:
+      operationId: "deleteOwnership"
       tags:
-        - "borrows"
-      summary: "個人所有物を「借りたい」と意見表明します。"
+        - "owners"
+      summary: "物品の所有者を削除します。"
+      parameters:
+        - schema:
+            type: "integer"
+          name: "itemId"
+          in: "path"
+          required: true
+          description: "物品ID"
+        - schema:
+            type: "string"
+          name: "ownerKind"
+          in: "query"
+          required: true
+          description: "所有者の種類(user or group)"
+        - schema:
+            type: "string"
+          name: "ownerId"
+          in: "query"
+          required: true
+          description: "所有者のID"
+      responses:
+        "200":
+          description: "OK"
+        "400":
+          description: "リクエストが不正です。"
+        "404":
+          description: "指定された物品は存在しません。"
+  /transactions:
+    post:
+      operationId: "postBorrow"
+      tags:
+        - "transactions"
+      summary: "物品を借ります（貸出申請が必要ないもの）"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
@@ -332,111 +370,224 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/borrowRequest"
+                $ref: "#/components/schemas/transaction"
         "400":
-          description: "リクエストボディが不正です。"
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId}:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/ownershipIdInPath"
-      - $ref: "#/components/parameters/borrowingIdInPath"
+          description: "指定された物品は存在しません。"
+        "409":
+          description: "貸出申請が必要な物品です。"
     get:
-      operationId: getBorrowingById
+      operationId: "getTransactions"
       tags:
-        - "borrows"
-      summary: "個人所有物を借りたいという要望を取得します。 (○○日に借りたい、○○日に返す予定、など)"
+        - "transactions"
+      summary: "物品の貸出履歴を取得します。"
+      parameters:
+        - schema:
+            type: "string"
+          name: "itemId"
+          in: "query"
+          description: "指定した物品の貸出履歴を取得します。"
       responses:
         "200":
           description: "OK"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/borrowing"
+                type: array
+                items:
+                  $ref: "#/components/schemas/transaction"
         "400":
-          description: "リクエストボディが不正です。"
-        "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId}/reply:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/ownershipIdInPath"
-      - $ref: "#/components/parameters/borrowingIdInPath"
+          description: "リクエストが不正です。"
+  /transaction-requests:
     post:
-      operationId: postBorrowReply
+      operationId: "postBorrowRequest"
       tags:
-        - "borrows"
-      summary: "個人所有物を○○日まで借りたいという要望に対して返答します。"
+        - "transactions"
+      summary: "物品を借りる申請をします（貸出申請が必要なもの）"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/borrowReply"
+              $ref: "#/components/schemas/borrowRequest"
       responses:
         "200":
           description: "OK"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/borrowReply"
+                $ref: "#/components/schemas/transactionRequest"
         "400":
-          description: "リクエストボディが不正です。"
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/owners/{ownershipId}/borrowings/{borrowingId}/return:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
-      - $ref: "#/components/parameters/ownershipIdInPath"
-      - $ref: "#/components/parameters/borrowingIdInPath"
-    post:
-      operationId: postReturn
+          description: "指定された物品は存在しません。"
+        "409":
+          description: "貸出申請が不要な物品です。"
+    get:
+      operationId: "getBorrowRequests"
       tags:
-        - "borrows"
-      summary: "個人所有物を返します。"
+        - "transactions"
+      summary: "物品の貸出申請を取得します。"
+      parameters:
+        - schema:
+            type: "string"
+          name: "itemId"
+          in: "query"
+          description: "指定した物品の貸出申請履歴を取得します。"
+        - schema:
+            type: "string"
+          name: "ownerKind"
+          in: "query"
+          description: "指定した所有者の種類(user or group)の貸出申請履歴を取得します。"
+        - schema:
+            type: "string"
+          name: "ownerId"
+          in: "query"
+          description: "指定した所有者のIDの貸出申請履歴を取得します。"
+        - schema:
+            type: "string"
+          name: "borrowerId"
+          in: "query"
+          description: "指定した借り手のIDの貸出申請履歴を取得します。"
+        - schema:
+            type: "string"
+          name: "status"
+          in: "query"
+          description: "指定したステータスの貸出申請履歴を取得します。"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/transactionRequest"
+        "400":
+          description: "リクエストが不正です。"
+  /transaction-requests/{requestId}/approve:
+    post:
+      operationId: "postBorrowRequestApprove"
+      tags:
+        - "transactions"
+      summary: "物品の貸出申請を承認します。"
+      parameters:
+        - schema:
+            type: "string"
+            format: "uuid"
+          name: "requestId"
+          in: "path"
+          required: true
+          description: "貸出申請ID"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/borrowReturn"
+              type: "object"
+              properties:
+                replyMessage:
+                  type: "string"
+                  example: "明日部室に持っていきます"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/transaction"
+        "400":
+          description: "リクエストが不正です。"
+        "404":
+          description: "指定された貸出申請は存在しません。"
+  /transaction-requests/{requestId}/reject:
+    post:
+      operationId: "postBorrowRequestReject"
+      tags:
+        - "transactions"
+      summary: "物品の貸出申請を拒否します。"
+      parameters:
+        - schema:
+            type: "string"
+            format: "uuid"
+          name: "requestId"
+          in: "path"
+          required: true
+          description: "貸出申請ID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                replyMessage:
+                  type: "string"
+                  example: "いま私が読んでます"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/transactionRequest"
+        "400":
+          description: "リクエストが不正です。"
+        "404":
+          description: "指定された貸出申請は存在しません。"
+  /transaction-requests/{requestId}/cancel:
+    post:
+      operationId: "postBorrowRequestCancel"
+      tags:
+        - "transactions"
+      summary: "物品の貸出申請をキャンセルします。"
+      parameters:
+        - schema:
+            type: "string"
+            format: "uuid"
+          name: "requestId"
+          in: "path"
+          required: true
+          description: "貸出申請ID"
       responses:
         "200":
           description: "OK"
         "400":
-          description: "リクエストボディが不正です。"
+          description: "リクエストが不正です。"
         "404":
-          description: "アイテムが存在しません"
-  /items/{itemId}/likes:
-    parameters:
-      - $ref: "#/components/parameters/itemIdInPath"
+          description: "指定された貸出申請は存在しません。"
+  /transactions/{transactionId}/return:
     post:
-      operationId: addLike
+      operationId: "postReturn"
       tags:
-        - "likes"
-      summary: "物品にいいねをつけます。"
-      description: "すでにいいねしている状態の場合、エラー(400)を返します。"
-      responses:
-        "201":
-          description: "正常にいいねしました"
-        "400":
-          description: "不正なリクエストです"
-        "404":
-          description: "指定されたアイテムが存在しません"
-    delete:
-      operationId: removeLike
-      tags:
-        - "likes"
-      summary: "物品のいいねを取り消します。"
-      description: "すでに所有済み状態の場合、エラー(400)を返します。"
+        - "transactions"
+      summary: "物品を返却します。"
+      parameters:
+        - schema:
+            type: "string"
+            format: "uuid"
+          name: "transactionId"
+          in: "path"
+          required: true
+          description: "貸出ID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                returnMessage:
+                  type: "string"
+                  example: "ありがとうございました"
       responses:
         "200":
-          description: "正常に削除しました"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/transaction"
         "400":
-          description: "不正なリクエストです"
+          description: "リクエストが不正です。"
         "404":
-          description: "指定されたアイテムが存在しません"
+          description: "指定された貸出は存在しません。"
   /files:
     post:
       operationId: postFile
@@ -466,7 +617,12 @@ paths:
           description: "ファイル保存機能が無効です。"
   /files/{fileId}:
     parameters:
-      - $ref: "#/components/parameters/fileIdInPath"
+      - schema:
+          type: "string"
+        name: "fileId"
+        in: "path"
+        required: true
+        description: "ファイルID"
     get:
       operationId: getFile
       tags:
@@ -486,73 +642,59 @@ paths:
           description: "ファイル保存機能が無効です。"
 
 components:
-  parameters:
-    itemIdInPath:
-      name: itemId
-      in: path
-      required: true
-      description: アイテムID
-      schema:
-        type: integer
-    ownershipIdInPath:
-      name: ownershipId
-      in: path
-      required: true
-      description: 所有権ID
-      schema:
-        type: integer
-    borrowingIdInPath:
-      name: borrowingId
-      in: path
-      required: true
-      description: 貸出ID
-      schema:
-        type: integer
-    fileIdInPath:
-      name: fileId
-      in: path
-      required: true
-      description: ファイルID
-      schema:
-        type: integer
-    tagIdInPath:
-      name: tagId
-      in: path
-      required: true
-      description: tagID
-      schema:
-        type: integer
   schemas:
-    isBook:
-      type: boolean
-      title: isBook
-      description: アイテム種別 本でない/本
-    isEquipment:
-      type: boolean
-      title: isEquipment
-      description: アイテム種別 個人所有/備品
+    item:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          example: 1
+        name:
+          type: "string"
+          example: "小説 天気の子"
+        description:
+          type: "string"
+          example: "高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。"
+        imgUrl:
+          type: "string"
+          example: "https://cover.openbd.jp/9784041026403.jpg"
+          default: ""
+        isbn:
+          type: "string"
+          example: "9784041026403"
+          description: "明示的に指定したときのみ付ける"
+        tags:
+          type: "array"
+          items:
+            type: "string"
+            example: "小説"
+        createdAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        deletedAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+          nullable: true
+      required:
+        - id
+        - name
+        - description
+        - imgUrl
+        - createdAt
+        - updatedAt
+        - deletedAt
     itemPostRequest:
       type: "object"
       properties:
         name:
           type: "string"
           example: "小説 天気の子"
-        isTrapItem:
-          $ref: "#/components/schemas/isEquipment"
-          example: 0
-        isBook:
-          $ref: "#/components/schemas/isBook"
-          example: 1
-        count:
-          type: "integer"
-          example: 100
-        code:
-          type: "string"
-          example: "9784041026403"
-        tags:
-          type: "array"
-          items:
-            type: "string"
         description:
           type: "string"
           example: "高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。"
@@ -560,503 +702,235 @@ components:
           type: "string"
           example: "https://cover.openbd.jp/9784041026403.jpg"
           default: ""
+        isbn:
+          type: "string"
+          example: "9784041026403"
+          description: "明示的に指定したときのみ付ける"
+        tags:
+          type: "array"
+          items:
+            type: "string"
+            example: "小説"
       required:
         - name
-        - isTrapItem
-        - isBook
         - description
         - imgUrl
-    itemPosted:
+    itemDetail:
       type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
-        name:
-          type: "string"
-          example: "小説 天気の子"
-        isTrapItem:
-          $ref: "#/components/schemas/isEquipment"
-          example: 0
-        isBook:
-          $ref: "#/components/schemas/isBook"
-          example: 1
-        count:
-          type: "integer"
-          example: 100
-        code:
-          type: "string"
-          example: "9784041026403"
-        tags:
-          type: "array"
-          items:
-            type: "string"
-        description:
-          type: "string"
-          example: "高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。"
-        imgUrl:
-          type: "string"
-          example: "https://cover.openbd.jp/9784041026403.jpg"
-          default: ""
-        createdAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-        updatedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-        deletedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          nullable: true
-      required:
-        - id
-        - name
-        - isTrapItem
-        - isBook
-        - description
-        - imgUrl
-        - createdAt
-        - updatedAt
-        - deletedAt
-    item:
       allOf:
-        - $ref: "#/components/schemas/itemPosted"
+        - $ref: "#/components/schemas/item"
         - type: "object"
           properties:
-            tags:
+            ownerships:
               type: "array"
               items:
-                $ref: "#/components/schemas/tag"
-              readOnly: true
+                $ref: "#/components/schemas/ownership"
             comments:
               type: "array"
               items:
                 $ref: "#/components/schemas/comment"
-              readOnly: true
-          oneOf:
-            - properties:
-                count:
-                  type: "integer"
-                countMax:
-                  type: "integer"
-              required: ["count", "countMax"]
-            - properties:
-                ownerships:
-                  type: "array"
-                  items:
-                    $ref: "#/components/schemas/ownership"
-              required: ["ownerships"]
-          required:
-            - tags
-            - comments
-    itemSummary:
-      allOf:
-        - $ref: "#/components/schemas/item"
-        - type: "object"
-          properties:
-            likeCounts:
-              type: "integer"
-              example: 1
-              readOnly: true
-            isLiked:
-              type: "boolean"
-              example: true
-              readOnly: true
-          required:
-            - likeCounts
-            - isLiked
-    itemDetail:
-      allOf:
-        - $ref: "#/components/schemas/item"
-        - type: "object"
-          properties:
-            likesByUsers:
+            likes:
               type: "array"
               items:
-                type: "string"
-                example: "s9"
-              readOnly: true
-          oneOf:
-            - properties:
-                transactionsEquipment:
-                  type: "array"
-                  items:
-                    $ref: "#/components/schemas/transactionEquipment"
-              required: ["transactionsEquipment"]
-            - properties:
-                transactions:
-                  type: "array"
-                  items:
-                    $ref: "#/components/schemas/transaction"
-              required: ["transactions"]
-          required:
-            - likes
+                $ref: "#/components/schemas/like"
+    ownership:
+      type: "object"
+      properties:
+        itemId:
+          type: "integer"
+          example: 1
+        ownerKind:
+          type: string
+          enum:
+            - "user"
+            - "group"
+          example: "user"
+        ownerId:
+          type: "string"
+          example: "kavos"
+        quantity:
+          type: "integer"
+          example: 1
+        policy:
+          type: "string"
+          enum:
+            - "immediate"
+            - "approval_required"
+            - "disable"
+          example: "approval_required"
+          description: "immediate: 申請なしで貸出可能, approval_required: 貸出申請が必要, disable: 貸出不可"
+        description:
+          type: "string"
+          example: "私が読んでいたら貸せません"
+    transaction:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        itemId:
+          type: "integer"
+          example: 1
+        ownerKind:
+          type: string
+          enum:
+            - "user"
+            - "group"
+          example: "user"
+        ownerId:
+          type: "string"
+          example: "kavos"
+        borrowerId:
+          type: "string"
+          example: "kavos"
+        quantity:
+          type: "integer"
+          example: 1
+        purpose:
+          type: "string"
+          example: "読書"
+        status:
+          type: "string"
+          enum:
+            - "borrowed"
+            - "returned"
+          example: "borrowed"
+        dueAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        borrowInClubRoom:
+          type: "boolean"
+          example: true
+        checkedOutAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        returnedAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        returnMessage:
+          type: "string"
+          example: "ありがとうございました"
+    transactionRequest:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        itemId:
+          type: "integer"
+          example: 1
+        ownerKind:
+          type: string
+          enum:
+            - "user"
+            - "group"
+          example: "user"
+        ownerId:
+          type: "string"
+          example: "kavos"
+        borrowerId:
+          type: "string"
+          example: "kavos"
+        quantity:
+          type: "integer"
+          example: 1
+        purpose:
+          type: "string"
+          example: "読書"
+        dueAt:
+          type: "string"
+          format: "date-time"
+          example: "2019-07-28T22:00:00Z"
+        status:
+          type: "string"
+          enum:
+            - "pending"
+            - "approved"
+            - "rejected"
+          example: "pending"
+        borrowInClubRoom:
+          type: "boolean"
+          example: true
+        replyMessage:
+          type: "string"
+          example: "明日部室に持っていきます"
     comment:
       type: "object"
       properties:
         id:
           type: "integer"
           example: 1
-          readOnly: true
         itemId:
           type: "integer"
           example: 1
-          readOnly: true
-        item:
-          readOnly: true
-          allOf:
-            - $ref: "#/components/schemas/itemSummary"
         userId:
           type: "string"
-          example: "s9"
-          readOnly: true
-        text:
+          example: "kavos"
+        content:
           type: "string"
-          example: "小説版は夏美の心理描写がよく描かれていて、映画版を補完するものになっている。あとがきと解説だけでも読む価値はあると思います。"
+          example: "面白い本でした！"
         createdAt:
           type: "string"
           format: "date-time"
           example: "2019-07-28T22:00:00Z"
-          readOnly: true
         updatedAt:
           type: "string"
           format: "date-time"
           example: "2019-07-28T22:00:00Z"
-          readOnly: true
         deletedAt:
           type: "string"
           format: "date-time"
           example: "2019-07-28T22:00:00Z"
-          readOnly: true
           nullable: true
-      required:
-        - id
-        - itemId
-        - userId
-        - item
-        - text
-        - createdAt
-        - updatedAt
-        - deletedAt
-    postComment:
+    like:
       type: "object"
       properties:
-        text:
-          type: "string"
-          example: "小説版は夏美の心理描写がよく描かれていて、映画版を補完するものになっている。あとがきと解説だけでも読む価値はあると思います。"
-      required:
-        - text
-    transaction:
-      type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
-          readOnly: true
-        ownershipId:
-          type: "integer"
-          example: 1
-          readOnly: true
-        userId:
-          type: "string"
-          example: "s9"
-          readOnly: true
-        status:
-          type: "integer"
-          example: 1
-          readOnly: true
-          description: "0=リクエスト済み、1=貸し出し中、2=返却済み、3=貸し出し拒否"
-        purpose:
-          type: "string"
-          example: "読みたかったから。"
-        message:
-          type: "string"
-          example: "2/17に部室でお貸しします"
-        returnMessage:
-          type: "string"
-          example: "ずっと読みたかったんですよね。ありがとう！"
-        due_date:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        checkout_date:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        return_date:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        createdAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-        updatedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-        deletedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-          nullable: true
-      required:
-        - id
-        - ownershipId
-        - userId
-        - status
-        - message
-        - returnMessage
-        - due_date
-        - checkout_date
-        - return_date
-        - createdAt
-        - updatedAt
-        - deletedAt
-    transactionEquipment:
-      type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
-          readOnly: true
         itemId:
           type: "integer"
           example: 1
-          readOnly: true
         userId:
           type: "string"
-          example: "s9"
-          readOnly: true
-        status:
-          type: "integer"
-          example: 1
-          readOnly: true
-          description: "0=リクエスト済み、1=貸し出し中、2=返却済み、3=貸し出し拒否"
-        purpose:
-          type: "string"
-          example: "読みたかったから。"
-        due_date:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        return_date:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        createdAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-        updatedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-        deletedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-          readOnly: true
-          nullable: true
-      required:
-        - id
-        - ownershipId
-        - userId
-        - status
-        - message
-        - returnMessage
-        - due_date
-        - checkout_date
-        - return_date
-        - createdAt
-        - updatedAt
-        - deletedAt
+          example: "kavos"
     borrowRequest:
       type: "object"
       properties:
-        propose:
-          type: "string"
-          example: "読みたかったから。"
-        dueDate:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        borrowInClubRoom:
-          type: "boolean"
-          example: "true"
-      required:
-        - dueDate
-        - borrowInClubRoom
-    borrowRequestEquipment:
-      type: "object"
-      properties:
-        propose:
-          type: "string"
-          example: "読みたかったから。"
-        count:
-          type: "integer"
-          example: 1
-        dueDate:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        borrowInClubRoom:
-          type: "boolean"
-          example: "true"
-      required:
-        - dueDate
-        - borrowInClubRoom
-    borrowing:
-      type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
-        propose:
-          type: "string"
-          example: "読みたかったから。"
-        dueDate:
-          type: "string"
-          format: "date"
-          example: "2024-02-16"
-        borrowInClubRoom:
-          type: "boolean"
-          example: "true"
-      required:
-        - id
-        - dueDate
-        - borrowInClubRoom
-    borrowReply:
-      type: "object"
-      properties:
-        answer:
-          type: "boolean"
-          example: "true"
-        comment:
-          type: "string"
-          example: "2/20に部室に置きます"
-      required:
-        - answer
-        - comment
-    borrowReturn:
-      type: "object"
-      properties:
-        text:
-          type: "string"
-          example: "ありがとうございました。面白かったです"
-      required:
-        - text
-    ownership:
-      type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
-          readOnly: true
         itemId:
           type: "integer"
           example: 1
-          readOnly: true
-        userId:
-          type: "string"
-          example: "s9"
-        rentalable:
-          type: "boolean"
-          example: true
-        memo:
-          type: "string"
-          example: "おもしろいのでぜひ読んでください"
-        transaction:
-          type: "array"
-          $ref: "#/components/schemas/transaction"
-      required:
-        - id
-        - itemId
-        - userId
-        - rentalable
-        - memo
-    postOwnership:
-      type: "object"
-      properties:
-        userId:
-          type: "string"
-          example: "s9"
-        rentalable:
-          type: "boolean"
-          example: true
-        memo:
-          type: "string"
-          example: "読んでください"
-      required:
-        - userId
-        - rentalable
-        - memo
-    tag:
-      type: "object"
-      properties:
-        name:
-          type: "string"
-          example: "小説"
-      required:
-        - name
-    owner:
-      type: "object"
-      properties:
-        id:
-          type: "integer"
-          example: 1
+        ownerKind:
+          type: string
+          enum:
+            - "user"
+            - "group"
+          example: "user"
         ownerId:
+          type: "string"
+          example: "kavos"
+        borrowerId:
+          type: "string"
+          example: "kavos"
+        quantity:
           type: "integer"
           example: 1
-        userId:
+        purpose:
           type: "string"
-          example: "s9"
-        rentalable:
-          type: "boolean"
-          example: true
-        count:
-          type: "integer"
-          example: 1
-        createdAt:
+          example: "読書"
+        dueAt:
           type: "string"
           format: "date-time"
           example: "2019-07-28T22:00:00Z"
-        updatedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-        deletedAt:
-          type: "string"
-          format: "date-time"
-          example: "2019-07-28T22:00:00Z"
-      required:
-        - id
-        - ownerId
-        - userId
-        - rentalable
-        - count
-        - createdAt
-        - updatedAt
-        - deletedAt
     file:
       type: "object"
       properties:
         id:
-          type: "integer"
-          example: 1
-          description: "ファイルID"
+          type: "string"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
         url:
           type: "string"
-          example: "/api/files/1"
-          description: "ファイルURL"
-      required:
-        - id
-        - url
+          example: "https://booq-v3.trap.jp/files/123e4567-e89b-12d3-a456-426614174000"
