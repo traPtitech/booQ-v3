@@ -12,6 +12,10 @@ run = [
   "go generate ./internal/usecase/mock_generate.go",
 ]
 
+[tasks.gen-sqlc]
+description = "Generate Go code from SQL queries"
+run = "go tool sqlc generate"
+
 [tasks.fmt]
 description = "Format Code"
 run = "go fmt ./..."

@@ -39,7 +39,7 @@ CREATE TABLE ownerships (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE transaction_requests (
-    id UUID NOT NULL PRIMARY KEY,
+    id CHAR(36) NOT NULL PRIMARY KEY,
     item_id BIGINT NOT NULL,
     owner_kind ENUM('user', 'group') NOT NULL,
     owner_id VARCHAR(64) NOT NULL,
@@ -65,7 +65,7 @@ CREATE TABLE transaction_requests (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE transactions (
-    id UUID NOT NULL PRIMARY KEY,
+    id CHAR(36) NOT NULL PRIMARY KEY,
     item_id BIGINT NOT NULL,
     owner_kind ENUM('user', 'group') NOT NULL,
     owner_id VARCHAR(64) NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE transactions (
     purpose TEXT NOT NULL,
     due_at DATETIME(6) NOT NULL,
     borrow_in_club_room BOOLEAN NOT NULL,
-    request_id UUID NULL, -- policyがimmediateのときはNULL
+    request_id CHAR(36) NULL, -- policyがimmediateのときはNULL
     status ENUM('borrowed', 'returned') NOT NULL,
     checked_out_at DATETIME(6) NOT NULL,
     returned_at DATETIME(6) NULL,
@@ -118,7 +118,7 @@ CREATE TABLE tags (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE files (
-    id UUID NOT NULL PRIMARY KEY,
+    id CHAR(36) NOT NULL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     mime_type VARCHAR(127) NOT NULL,
     created_at DATETIME(6) NOT NULL
