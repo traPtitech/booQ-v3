@@ -4,74 +4,176 @@
 package openapi
 
 import (
-	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/oapi-codegen/nullable"
-	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// BorrowReply defines model for borrowReply.
-type BorrowReply struct {
-	// Answer Example: true
-	Answer bool `json:"answer"`
+// Defines values for BorrowRequestOwnerKind.
+const (
+	BorrowRequestOwnerKindGroup BorrowRequestOwnerKind = "group"
+	BorrowRequestOwnerKindUser  BorrowRequestOwnerKind = "user"
+)
 
-	// Comment Example: 2/20に部室に置きます
-	Comment string `json:"comment"`
+// Valid indicates whether the value is a known member of the BorrowRequestOwnerKind enum.
+func (e BorrowRequestOwnerKind) Valid() bool {
+	switch e {
+	case BorrowRequestOwnerKindGroup:
+		return true
+	case BorrowRequestOwnerKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OwnershipOwnerKind.
+const (
+	OwnershipOwnerKindGroup OwnershipOwnerKind = "group"
+	OwnershipOwnerKindUser  OwnershipOwnerKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the OwnershipOwnerKind enum.
+func (e OwnershipOwnerKind) Valid() bool {
+	switch e {
+	case OwnershipOwnerKindGroup:
+		return true
+	case OwnershipOwnerKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OwnershipPolicy.
+const (
+	ApprovalRequired OwnershipPolicy = "approval_required"
+	Disable          OwnershipPolicy = "disable"
+	Immediate        OwnershipPolicy = "immediate"
+)
+
+// Valid indicates whether the value is a known member of the OwnershipPolicy enum.
+func (e OwnershipPolicy) Valid() bool {
+	switch e {
+	case ApprovalRequired:
+		return true
+	case Disable:
+		return true
+	case Immediate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionOwnerKind.
+const (
+	TransactionOwnerKindGroup TransactionOwnerKind = "group"
+	TransactionOwnerKindUser  TransactionOwnerKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the TransactionOwnerKind enum.
+func (e TransactionOwnerKind) Valid() bool {
+	switch e {
+	case TransactionOwnerKindGroup:
+		return true
+	case TransactionOwnerKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionStatus.
+const (
+	Borrowed TransactionStatus = "borrowed"
+	Returned TransactionStatus = "returned"
+)
+
+// Valid indicates whether the value is a known member of the TransactionStatus enum.
+func (e TransactionStatus) Valid() bool {
+	switch e {
+	case Borrowed:
+		return true
+	case Returned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionRequestOwnerKind.
+const (
+	TransactionRequestOwnerKindGroup TransactionRequestOwnerKind = "group"
+	TransactionRequestOwnerKindUser  TransactionRequestOwnerKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the TransactionRequestOwnerKind enum.
+func (e TransactionRequestOwnerKind) Valid() bool {
+	switch e {
+	case TransactionRequestOwnerKindGroup:
+		return true
+	case TransactionRequestOwnerKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionRequestStatus.
+const (
+	Approved TransactionRequestStatus = "approved"
+	Pending  TransactionRequestStatus = "pending"
+	Rejected TransactionRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the TransactionRequestStatus enum.
+func (e TransactionRequestStatus) Valid() bool {
+	switch e {
+	case Approved:
+		return true
+	case Pending:
+		return true
+	case Rejected:
+		return true
+	default:
+		return false
+	}
 }
 
 // BorrowRequest defines model for borrowRequest.
 type BorrowRequest struct {
-	// BorrowInClubRoom Example: true
-	BorrowInClubRoom bool `json:"borrowInClubRoom"`
+	// BorrowerId Example: kavos
+	BorrowerId *string `json:"borrowerId,omitempty"`
 
-	// DueDate Example: 2024-02-16
-	DueDate openapi_types.Date `json:"dueDate"`
+	// DueAt Example: 2019-07-28T22:00:00Z
+	DueAt *time.Time `json:"dueAt,omitempty"`
 
-	// Propose Example: 読みたかったから。
-	Propose *string `json:"propose,omitempty"`
+	// ItemId Example: 1
+	ItemId *int `json:"itemId,omitempty"`
+
+	// OwnerId Example: kavos
+	OwnerId *string `json:"ownerId,omitempty"`
+
+	// OwnerKind Example: user
+	OwnerKind *BorrowRequestOwnerKind `json:"ownerKind,omitempty"`
+
+	// Purpose Example: 読書
+	Purpose *string `json:"purpose,omitempty"`
+
+	// Quantity Example: 1
+	Quantity *int `json:"quantity,omitempty"`
 }
 
-// BorrowRequestEquipment defines model for borrowRequestEquipment.
-type BorrowRequestEquipment struct {
-	// BorrowInClubRoom Example: true
-	BorrowInClubRoom bool `json:"borrowInClubRoom"`
-
-	// Count Example: 1
-	Count *int `json:"count,omitempty"`
-
-	// DueDate Example: 2024-02-16
-	DueDate openapi_types.Date `json:"dueDate"`
-
-	// Propose Example: 読みたかったから。
-	Propose *string `json:"propose,omitempty"`
-}
-
-// BorrowReturn defines model for borrowReturn.
-type BorrowReturn struct {
-	// Text Example: ありがとうございました。面白かったです
-	Text string `json:"text"`
-}
-
-// Borrowing defines model for borrowing.
-type Borrowing struct {
-	// BorrowInClubRoom Example: true
-	BorrowInClubRoom bool `json:"borrowInClubRoom"`
-
-	// DueDate Example: 2024-02-16
-	DueDate openapi_types.Date `json:"dueDate"`
-
-	// Id Example: 1
-	Id int `json:"id"`
-
-	// Propose Example: 読みたかったから。
-	Propose *string `json:"propose,omitempty"`
-}
+// BorrowRequestOwnerKind Example: user
+type BorrowRequestOwnerKind string
 
 // Comment defines model for comment.
 type Comment struct {
+	// Content Example: 面白い本でした！
+	Content *string `json:"content,omitempty"`
+
 	// CreatedAt Example: 2019-07-28T22:00:00Z
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 
@@ -79,50 +181,29 @@ type Comment struct {
 	DeletedAt nullable.Nullable[time.Time] `json:"deletedAt,omitempty"`
 
 	// Id Example: 1
-	Id   *int         `json:"id,omitempty"`
-	Item *ItemSummary `json:"item,omitempty"`
+	Id *int `json:"id,omitempty"`
 
 	// ItemId Example: 1
 	ItemId *int `json:"itemId,omitempty"`
 
-	// Text Example: 小説版は夏美の心理描写がよく描かれていて、映画版を補完するものになっている。あとがきと解説だけでも読む価値はあると思います。
-	Text string `json:"text"`
-
 	// UpdatedAt Example: 2019-07-28T22:00:00Z
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 
-	// UserId Example: s9
+	// UserId Example: kavos
 	UserId *string `json:"userId,omitempty"`
 }
 
 // File defines model for file.
 type File struct {
-	// Id ファイルID
-	//
-	// Example: 1
-	Id int `json:"id"`
+	// Id Example: 123e4567-e89b-12d3-a456-426614174000
+	Id *openapi_types.UUID `json:"id,omitempty"`
 
-	// Url ファイルURL
-	//
-	// Example: /api/files/1
-	Url string `json:"url"`
+	// Url Example: https://booq-v3.trap.jp/files/123e4567-e89b-12d3-a456-426614174000
+	Url *string `json:"url,omitempty"`
 }
-
-// IsBook アイテム種別 本でない/本
-type IsBook = bool
-
-// IsEquipment アイテム種別 個人所有/備品
-type IsEquipment = bool
 
 // Item defines model for item.
 type Item struct {
-	// Code Example: 9784041026403
-	Code     *string    `json:"code,omitempty"`
-	Comments *[]Comment `json:"comments,omitempty"`
-
-	// Count Example: 100
-	Count *int `json:"count,omitempty"`
-
 	// CreatedAt Example: 2019-07-28T22:00:00Z
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -138,40 +219,22 @@ type Item struct {
 	// ImgUrl Example: https://cover.openbd.jp/9784041026403.jpg
 	ImgUrl string `json:"imgUrl"`
 
-	// IsBook アイテム種別 本でない/本
-	IsBook IsBook `json:"isBook"`
-
-	// IsTrapItem アイテム種別 個人所有/備品
-	IsTrapItem IsEquipment `json:"isTrapItem"`
+	// Isbn 明示的に指定したときのみ付ける
+	//
+	// Example: 9784041026403
+	Isbn *string `json:"isbn,omitempty"`
 
 	// Name Example: 小説 天気の子
-	Name string `json:"name"`
-	Tags *[]Tag `json:"tags,omitempty"`
+	Name string    `json:"name"`
+	Tags *[]string `json:"tags,omitempty"`
 
 	// UpdatedAt Example: 2019-07-28T22:00:00Z
 	UpdatedAt time.Time `json:"updatedAt"`
-	union     json.RawMessage
-}
-
-// Item0 defines model for Item.0.
-type Item0 struct {
-	Count    int `json:"count"`
-	CountMax int `json:"countMax"`
-}
-
-// Item1 defines model for Item.1.
-type Item1 struct {
-	Ownerships []Ownership `json:"ownerships"`
 }
 
 // ItemDetail defines model for itemDetail.
 type ItemDetail struct {
-	// Code Example: 9784041026403
-	Code     *string    `json:"code,omitempty"`
 	Comments *[]Comment `json:"comments,omitempty"`
-
-	// Count Example: 100
-	Count *int `json:"count,omitempty"`
 
 	// CreatedAt Example: 2019-07-28T22:00:00Z
 	CreatedAt time.Time `json:"createdAt"`
@@ -188,324 +251,168 @@ type ItemDetail struct {
 	// ImgUrl Example: https://cover.openbd.jp/9784041026403.jpg
 	ImgUrl string `json:"imgUrl"`
 
-	// IsBook アイテム種別 本でない/本
-	IsBook IsBook `json:"isBook"`
-
-	// IsTrapItem アイテム種別 個人所有/備品
-	IsTrapItem   IsEquipment `json:"isTrapItem"`
-	LikesByUsers *[]string   `json:"likesByUsers,omitempty"`
+	// Isbn 明示的に指定したときのみ付ける
+	//
+	// Example: 9784041026403
+	Isbn  *string `json:"isbn,omitempty"`
+	Likes *[]Like `json:"likes,omitempty"`
 
 	// Name Example: 小説 天気の子
-	Name string `json:"name"`
-	Tags *[]Tag `json:"tags,omitempty"`
+	Name       string       `json:"name"`
+	Ownerships *[]Ownership `json:"ownerships,omitempty"`
+	Tags       *[]string    `json:"tags,omitempty"`
 
 	// UpdatedAt Example: 2019-07-28T22:00:00Z
 	UpdatedAt time.Time `json:"updatedAt"`
-	union     json.RawMessage
-}
-
-// ItemDetail0 defines model for ItemDetail.0.
-type ItemDetail0 struct {
-	TransactionsEquipment []TransactionEquipment `json:"transactionsEquipment"`
-}
-
-// ItemDetail1 defines model for ItemDetail.1.
-type ItemDetail1 struct {
-	Transactions []Transaction `json:"transactions"`
-}
-
-// ItemDetail2 defines model for ItemDetail.2.
-type ItemDetail2 struct {
-	Count    int `json:"count"`
-	CountMax int `json:"countMax"`
-}
-
-// ItemDetail3 defines model for ItemDetail.3.
-type ItemDetail3 struct {
-	Ownerships []Ownership `json:"ownerships"`
 }
 
 // ItemPostRequest defines model for itemPostRequest.
 type ItemPostRequest struct {
-	// Code Example: 9784041026403
-	Code *string `json:"code,omitempty"`
-
-	// Count Example: 100
-	Count *int `json:"count,omitempty"`
-
 	// Description Example: 高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。
 	Description string `json:"description"`
 
 	// ImgUrl Example: https://cover.openbd.jp/9784041026403.jpg
 	ImgUrl string `json:"imgUrl"`
 
-	// IsBook アイテム種別 本でない/本
-	IsBook IsBook `json:"isBook"`
-
-	// IsTrapItem アイテム種別 個人所有/備品
-	IsTrapItem IsEquipment `json:"isTrapItem"`
+	// Isbn 明示的に指定したときのみ付ける
+	//
+	// Example: 9784041026403
+	Isbn *string `json:"isbn,omitempty"`
 
 	// Name Example: 小説 天気の子
 	Name string    `json:"name"`
 	Tags *[]string `json:"tags,omitempty"`
 }
 
-// ItemPosted defines model for itemPosted.
-type ItemPosted struct {
-	// Code Example: 9784041026403
-	Code *string `json:"code,omitempty"`
+// Like defines model for like.
+type Like struct {
+	// ItemId Example: 1
+	ItemId *int `json:"itemId,omitempty"`
 
-	// Count Example: 100
-	Count *int `json:"count,omitempty"`
-
-	// CreatedAt Example: 2019-07-28T22:00:00Z
-	CreatedAt time.Time `json:"createdAt"`
-
-	// DeletedAt Example: 2019-07-28T22:00:00Z
-	DeletedAt nullable.Nullable[time.Time] `json:"deletedAt"`
-
-	// Description Example: 高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。
-	Description string `json:"description"`
-
-	// Id Example: 1
-	Id int `json:"id"`
-
-	// ImgUrl Example: https://cover.openbd.jp/9784041026403.jpg
-	ImgUrl string `json:"imgUrl"`
-
-	// IsBook アイテム種別 本でない/本
-	IsBook IsBook `json:"isBook"`
-
-	// IsTrapItem アイテム種別 個人所有/備品
-	IsTrapItem IsEquipment `json:"isTrapItem"`
-
-	// Name Example: 小説 天気の子
-	Name string    `json:"name"`
-	Tags *[]string `json:"tags,omitempty"`
-
-	// UpdatedAt Example: 2019-07-28T22:00:00Z
-	UpdatedAt time.Time `json:"updatedAt"`
-}
-
-// ItemSummary defines model for itemSummary.
-type ItemSummary struct {
-	// Code Example: 9784041026403
-	Code     *string    `json:"code,omitempty"`
-	Comments *[]Comment `json:"comments,omitempty"`
-
-	// Count Example: 100
-	Count *int `json:"count,omitempty"`
-
-	// CreatedAt Example: 2019-07-28T22:00:00Z
-	CreatedAt time.Time `json:"createdAt"`
-
-	// DeletedAt Example: 2019-07-28T22:00:00Z
-	DeletedAt nullable.Nullable[time.Time] `json:"deletedAt"`
-
-	// Description Example: 高校1年の夏、帆高（ほだか）は離島から家出し、東京にやってきた。連日降り続ける雨の中、雑踏ひしめく都会の片隅で、帆高は不思議な能力を持つ少女・陽菜（ひな）に出会う。「ねぇ、今から晴れるよ」。それは祈るだけで、空を晴れに出来る力だった――。天候の調和が狂っていく時代に、運命に翻弄される少年と少女が自らの生き方を「選択」する物語。長編アニメーション映画『天気の子』の、新海誠監督自身が執筆した原作小説。
-	Description string `json:"description"`
-
-	// Id Example: 1
-	Id int `json:"id"`
-
-	// ImgUrl Example: https://cover.openbd.jp/9784041026403.jpg
-	ImgUrl string `json:"imgUrl"`
-
-	// IsBook アイテム種別 本でない/本
-	IsBook IsBook `json:"isBook"`
-
-	// IsLiked Example: true
-	IsLiked *bool `json:"isLiked,omitempty"`
-
-	// IsTrapItem アイテム種別 個人所有/備品
-	IsTrapItem IsEquipment `json:"isTrapItem"`
-
-	// LikeCounts Example: 1
-	LikeCounts *int `json:"likeCounts,omitempty"`
-
-	// Name Example: 小説 天気の子
-	Name string `json:"name"`
-	Tags *[]Tag `json:"tags,omitempty"`
-
-	// UpdatedAt Example: 2019-07-28T22:00:00Z
-	UpdatedAt time.Time `json:"updatedAt"`
-	union     json.RawMessage
-}
-
-// ItemSummary0 defines model for ItemSummary.0.
-type ItemSummary0 struct {
-	Count    int `json:"count"`
-	CountMax int `json:"countMax"`
-}
-
-// ItemSummary1 defines model for ItemSummary.1.
-type ItemSummary1 struct {
-	Ownerships []Ownership `json:"ownerships"`
-}
-
-// Owner defines model for owner.
-type Owner struct {
-	// Count Example: 1
-	Count int `json:"count"`
-
-	// CreatedAt Example: 2019-07-28T22:00:00Z
-	CreatedAt time.Time `json:"createdAt"`
-
-	// DeletedAt Example: 2019-07-28T22:00:00Z
-	DeletedAt time.Time `json:"deletedAt"`
-
-	// Id Example: 1
-	Id int `json:"id"`
-
-	// OwnerId Example: 1
-	OwnerId int `json:"ownerId"`
-
-	// Rentalable Example: true
-	Rentalable bool `json:"rentalable"`
-
-	// UpdatedAt Example: 2019-07-28T22:00:00Z
-	UpdatedAt time.Time `json:"updatedAt"`
-
-	// UserId Example: s9
-	UserId string `json:"userId"`
+	// UserId Example: kavos
+	UserId *string `json:"userId,omitempty"`
 }
 
 // Ownership defines model for ownership.
 type Ownership struct {
-	// Id Example: 1
-	Id *int `json:"id,omitempty"`
+	// Description Example: 私が読んでいたら貸せません
+	Description *string `json:"description,omitempty"`
 
 	// ItemId Example: 1
 	ItemId *int `json:"itemId,omitempty"`
 
-	// Memo Example: おもしろいのでぜひ読んでください
-	Memo string `json:"memo"`
+	// OwnerId Example: kavos
+	OwnerId *string `json:"ownerId,omitempty"`
 
-	// Rentalable Example: true
-	Rentalable  bool         `json:"rentalable"`
-	Transaction *Transaction `json:"transaction,omitempty"`
+	// OwnerKind Example: user
+	OwnerKind *OwnershipOwnerKind `json:"ownerKind,omitempty"`
 
-	// UserId Example: s9
-	UserId string `json:"userId"`
+	// Policy immediate: 申請なしで貸出可能, approval_required: 貸出申請が必要, disable: 貸出不可
+	//
+	// Example: approval_required
+	Policy *OwnershipPolicy `json:"policy,omitempty"`
+
+	// Quantity Example: 1
+	Quantity *int `json:"quantity,omitempty"`
 }
 
-// PostComment defines model for postComment.
-type PostComment struct {
-	// Text Example: 小説版は夏美の心理描写がよく描かれていて、映画版を補完するものになっている。あとがきと解説だけでも読む価値はあると思います。
-	Text string `json:"text"`
-}
+// OwnershipOwnerKind Example: user
+type OwnershipOwnerKind string
 
-// PostOwnership defines model for postOwnership.
-type PostOwnership struct {
-	// Memo Example: 読んでください
-	Memo string `json:"memo"`
-
-	// Rentalable Example: true
-	Rentalable bool `json:"rentalable"`
-
-	// UserId Example: s9
-	UserId string `json:"userId"`
-}
-
-// Tag defines model for tag.
-type Tag struct {
-	// Name Example: 小説
-	Name string `json:"name"`
-}
+// OwnershipPolicy immediate: 申請なしで貸出可能, approval_required: 貸出申請が必要, disable: 貸出不可
+//
+// Example: approval_required
+type OwnershipPolicy string
 
 // Transaction defines model for transaction.
 type Transaction struct {
-	// CheckoutDate Example: 2024-02-16
-	CheckoutDate openapi_types.Date `json:"checkout_date"`
+	// BorrowInClubRoom Example: true
+	BorrowInClubRoom *bool `json:"borrowInClubRoom,omitempty"`
 
-	// CreatedAt Example: 2019-07-28T22:00:00Z
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	// BorrowerId Example: kavos
+	BorrowerId *string `json:"borrowerId,omitempty"`
 
-	// DeletedAt Example: 2019-07-28T22:00:00Z
-	DeletedAt nullable.Nullable[time.Time] `json:"deletedAt,omitempty"`
+	// CheckedOutAt Example: 2019-07-28T22:00:00Z
+	CheckedOutAt *time.Time `json:"checkedOutAt,omitempty"`
 
-	// DueDate Example: 2024-02-16
-	DueDate openapi_types.Date `json:"due_date"`
+	// DueAt Example: 2019-07-28T22:00:00Z
+	DueAt *time.Time `json:"dueAt,omitempty"`
 
-	// Id Example: 1
-	Id *int `json:"id,omitempty"`
-
-	// Message Example: 2/17に部室でお貸しします
-	Message string `json:"message"`
-
-	// OwnershipId Example: 1
-	OwnershipId *int `json:"ownershipId,omitempty"`
-
-	// Purpose Example: 読みたかったから。
-	Purpose *string `json:"purpose,omitempty"`
-
-	// ReturnMessage Example: ずっと読みたかったんですよね。ありがとう！
-	ReturnMessage string `json:"returnMessage"`
-
-	// ReturnDate Example: 2024-02-16
-	ReturnDate openapi_types.Date `json:"return_date"`
-
-	// Status 0=リクエスト済み、1=貸し出し中、2=返却済み、3=貸し出し拒否
-	//
-	// Example: 1
-	Status *int `json:"status,omitempty"`
-
-	// UpdatedAt Example: 2019-07-28T22:00:00Z
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-
-	// UserId Example: s9
-	UserId *string `json:"userId,omitempty"`
-}
-
-// TransactionEquipment defines model for transactionEquipment.
-type TransactionEquipment struct {
-	// CreatedAt Example: 2019-07-28T22:00:00Z
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
-
-	// DeletedAt Example: 2019-07-28T22:00:00Z
-	DeletedAt nullable.Nullable[time.Time] `json:"deletedAt,omitempty"`
-
-	// DueDate Example: 2024-02-16
-	DueDate openapi_types.Date `json:"due_date"`
-
-	// Id Example: 1
-	Id *int `json:"id,omitempty"`
+	// Id Example: 123e4567-e89b-12d3-a456-426614174000
+	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// ItemId Example: 1
 	ItemId *int `json:"itemId,omitempty"`
 
-	// Purpose Example: 読みたかったから。
+	// OwnerId Example: kavos
+	OwnerId *string `json:"ownerId,omitempty"`
+
+	// OwnerKind Example: user
+	OwnerKind *TransactionOwnerKind `json:"ownerKind,omitempty"`
+
+	// Purpose Example: 読書
 	Purpose *string `json:"purpose,omitempty"`
 
-	// ReturnDate Example: 2024-02-16
-	ReturnDate openapi_types.Date `json:"return_date"`
+	// Quantity Example: 1
+	Quantity *int `json:"quantity,omitempty"`
 
-	// Status 0=リクエスト済み、1=貸し出し中、2=返却済み、3=貸し出し拒否
-	//
-	// Example: 1
-	Status *int `json:"status,omitempty"`
+	// ReturnMessage Example: ありがとうございました
+	ReturnMessage *string `json:"returnMessage,omitempty"`
 
-	// UpdatedAt Example: 2019-07-28T22:00:00Z
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	// ReturnedAt Example: 2019-07-28T22:00:00Z
+	ReturnedAt *time.Time `json:"returnedAt,omitempty"`
 
-	// UserId Example: s9
-	UserId *string `json:"userId,omitempty"`
+	// Status Example: borrowed
+	Status *TransactionStatus `json:"status,omitempty"`
 }
 
-// BorrowingIdInPath defines model for borrowingIdInPath.
-type BorrowingIdInPath = int
+// TransactionOwnerKind Example: user
+type TransactionOwnerKind string
 
-// FileIdInPath defines model for fileIdInPath.
-type FileIdInPath = int
+// TransactionStatus Example: borrowed
+type TransactionStatus string
 
-// ItemIdInPath defines model for itemIdInPath.
-type ItemIdInPath = int
+// TransactionRequest defines model for transactionRequest.
+type TransactionRequest struct {
+	// BorrowInClubRoom Example: true
+	BorrowInClubRoom *bool `json:"borrowInClubRoom,omitempty"`
 
-// OwnershipIdInPath defines model for ownershipIdInPath.
-type OwnershipIdInPath = int
+	// BorrowerId Example: kavos
+	BorrowerId *string `json:"borrowerId,omitempty"`
 
-// TagIdInPath defines model for tagIdInPath.
-type TagIdInPath = int
+	// DueAt Example: 2019-07-28T22:00:00Z
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// Id Example: 123e4567-e89b-12d3-a456-426614174000
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// ItemId Example: 1
+	ItemId *int `json:"itemId,omitempty"`
+
+	// OwnerId Example: kavos
+	OwnerId *string `json:"ownerId,omitempty"`
+
+	// OwnerKind Example: user
+	OwnerKind *TransactionRequestOwnerKind `json:"ownerKind,omitempty"`
+
+	// Purpose Example: 読書
+	Purpose *string `json:"purpose,omitempty"`
+
+	// Quantity Example: 1
+	Quantity *int `json:"quantity,omitempty"`
+
+	// ReplyMessage Example: 明日部室に持っていきます
+	ReplyMessage *string `json:"replyMessage,omitempty"`
+
+	// Status Example: pending
+	Status *TransactionRequestStatus `json:"status,omitempty"`
+}
+
+// TransactionRequestOwnerKind Example: user
+type TransactionRequestOwnerKind string
+
+// TransactionRequestStatus Example: pending
+type TransactionRequestStatus string
 
 // PostFileMultipartBody defines parameters for PostFile.
 type PostFileMultipartBody struct {
@@ -540,869 +447,95 @@ type GetItemsParams struct {
 	Sortby *string `form:"sortby,omitempty" json:"sortby,omitempty"`
 }
 
-// PostItemJSONBody defines parameters for PostItem.
-type PostItemJSONBody = []ItemPostRequest
+// DeleteOwnershipParams defines parameters for DeleteOwnership.
+type DeleteOwnershipParams struct {
+	// OwnerKind 所有者の種類(user or group)
+	OwnerKind string `form:"ownerKind" json:"ownerKind"`
+
+	// OwnerId 所有者のID
+	OwnerId string `form:"ownerId" json:"ownerId"`
+}
+
+// PatchOwnershipParams defines parameters for PatchOwnership.
+type PatchOwnershipParams struct {
+	// OwnerKind 所有者の種類(user or group)
+	OwnerKind string `form:"ownerKind" json:"ownerKind"`
+
+	// OwnerId 所有者のID
+	OwnerId string `form:"ownerId" json:"ownerId"`
+}
+
+// GetBorrowRequestsParams defines parameters for GetBorrowRequests.
+type GetBorrowRequestsParams struct {
+	// ItemId 指定した物品の貸出申請履歴を取得します。
+	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+
+	// OwnerKind 指定した所有者の種類(user or group)の貸出申請履歴を取得します。
+	OwnerKind *string `form:"ownerKind,omitempty" json:"ownerKind,omitempty"`
+
+	// OwnerId 指定した所有者のIDの貸出申請履歴を取得します。
+	OwnerId *string `form:"ownerId,omitempty" json:"ownerId,omitempty"`
+
+	// BorrowerId 指定した借り手のIDの貸出申請履歴を取得します。
+	BorrowerId *string `form:"borrowerId,omitempty" json:"borrowerId,omitempty"`
+
+	// Status 指定したステータスの貸出申請履歴を取得します。
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// PostBorrowRequestApproveJSONBody defines parameters for PostBorrowRequestApprove.
+type PostBorrowRequestApproveJSONBody struct {
+	// ReplyMessage Example: 明日部室に持っていきます
+	ReplyMessage *string `json:"replyMessage,omitempty"`
+}
+
+// PostBorrowRequestRejectJSONBody defines parameters for PostBorrowRequestReject.
+type PostBorrowRequestRejectJSONBody struct {
+	// ReplyMessage Example: いま私が読んでます
+	ReplyMessage *string `json:"replyMessage,omitempty"`
+}
+
+// GetTransactionsParams defines parameters for GetTransactions.
+type GetTransactionsParams struct {
+	// ItemId 指定した物品の貸出履歴を取得します。
+	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+}
+
+// PostReturnJSONBody defines parameters for PostReturn.
+type PostReturnJSONBody struct {
+	// ReturnMessage Example: ありがとうございました
+	ReturnMessage *string `json:"returnMessage,omitempty"`
+}
 
 // PostFileMultipartRequestBody defines body for PostFile for multipart/form-data ContentType.
 type PostFileMultipartRequestBody PostFileMultipartBody
 
 // PostItemJSONRequestBody defines body for PostItem for application/json ContentType.
-type PostItemJSONRequestBody = PostItemJSONBody
+type PostItemJSONRequestBody = ItemPostRequest
 
-// EditItemJSONRequestBody defines body for EditItem for application/json ContentType.
-type EditItemJSONRequestBody = ItemPostRequest
-
-// PostBorrowEquipmentJSONRequestBody defines body for PostBorrowEquipment for application/json ContentType.
-type PostBorrowEquipmentJSONRequestBody = BorrowRequestEquipment
-
-// PostBorrowEquipmentReturnJSONRequestBody defines body for PostBorrowEquipmentReturn for application/json ContentType.
-type PostBorrowEquipmentReturnJSONRequestBody = BorrowReturn
+// PatchItemJSONRequestBody defines body for PatchItem for application/json ContentType.
+type PatchItemJSONRequestBody = ItemPostRequest
 
 // PostCommentJSONRequestBody defines body for PostComment for application/json ContentType.
-type PostCommentJSONRequestBody = PostComment
+type PostCommentJSONRequestBody = Comment
 
-// PostItemOwnersJSONRequestBody defines body for PostItemOwners for application/json ContentType.
-type PostItemOwnersJSONRequestBody = PostOwnership
+// PatchOwnershipJSONRequestBody defines body for PatchOwnership for application/json ContentType.
+type PatchOwnershipJSONRequestBody = Ownership
 
-// EditItemOwnersJSONRequestBody defines body for EditItemOwners for application/json ContentType.
-type EditItemOwnersJSONRequestBody = PostOwnership
+// PostOwnershipJSONRequestBody defines body for PostOwnership for application/json ContentType.
+type PostOwnershipJSONRequestBody = Ownership
+
+// PostBorrowRequestJSONRequestBody defines body for PostBorrowRequest for application/json ContentType.
+type PostBorrowRequestJSONRequestBody = BorrowRequest
+
+// PostBorrowRequestApproveJSONRequestBody defines body for PostBorrowRequestApprove for application/json ContentType.
+type PostBorrowRequestApproveJSONRequestBody PostBorrowRequestApproveJSONBody
+
+// PostBorrowRequestRejectJSONRequestBody defines body for PostBorrowRequestReject for application/json ContentType.
+type PostBorrowRequestRejectJSONRequestBody PostBorrowRequestRejectJSONBody
 
 // PostBorrowJSONRequestBody defines body for PostBorrow for application/json ContentType.
 type PostBorrowJSONRequestBody = BorrowRequest
 
-// PostBorrowReplyJSONRequestBody defines body for PostBorrowReply for application/json ContentType.
-type PostBorrowReplyJSONRequestBody = BorrowReply
-
 // PostReturnJSONRequestBody defines body for PostReturn for application/json ContentType.
-type PostReturnJSONRequestBody = BorrowReturn
-
-// AsItem0 returns the union data inside the Item as a Item0
-func (t Item) AsItem0() (Item0, error) {
-	var body Item0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItem0 overwrites any union data inside the Item as the provided Item0
-func (t *Item) FromItem0(v Item0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItem0 performs a merge with any union data inside the Item, using the provided Item0
-func (t *Item) MergeItem0(v Item0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsItem1 returns the union data inside the Item as a Item1
-func (t Item) AsItem1() (Item1, error) {
-	var body Item1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItem1 overwrites any union data inside the Item as the provided Item1
-func (t *Item) FromItem1(v Item1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItem1 performs a merge with any union data inside the Item, using the provided Item1
-func (t *Item) MergeItem1(v Item1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t Item) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = json.Unmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Code != nil {
-		object["code"], err = json.Marshal(t.Code)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'code': %w", err)
-		}
-	}
-
-	if t.Comments != nil {
-		object["comments"], err = json.Marshal(t.Comments)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'comments': %w", err)
-		}
-	}
-
-	if t.Count != nil {
-		object["count"], err = json.Marshal(t.Count)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'count': %w", err)
-		}
-	}
-
-	object["createdAt"], err = json.Marshal(t.CreatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'createdAt': %w", err)
-	}
-
-	object["deletedAt"], err = json.Marshal(t.DeletedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'deletedAt': %w", err)
-	}
-
-	object["description"], err = json.Marshal(t.Description)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'description': %w", err)
-	}
-
-	object["id"], err = json.Marshal(t.Id)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'id': %w", err)
-	}
-
-	object["imgUrl"], err = json.Marshal(t.ImgUrl)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'imgUrl': %w", err)
-	}
-
-	object["isBook"], err = json.Marshal(t.IsBook)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isBook': %w", err)
-	}
-
-	object["isTrapItem"], err = json.Marshal(t.IsTrapItem)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isTrapItem': %w", err)
-	}
-
-	object["name"], err = json.Marshal(t.Name)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'name': %w", err)
-	}
-
-	if t.Tags != nil {
-		object["tags"], err = json.Marshal(t.Tags)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'tags': %w", err)
-		}
-	}
-
-	object["updatedAt"], err = json.Marshal(t.UpdatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'updatedAt': %w", err)
-	}
-
-	b, err = json.Marshal(object)
-	return b, err
-}
-
-func (t *Item) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["code"]; found {
-		err = json.Unmarshal(raw, &t.Code)
-		if err != nil {
-			return fmt.Errorf("error reading 'code': %w", err)
-		}
-	}
-
-	if raw, found := object["comments"]; found {
-		err = json.Unmarshal(raw, &t.Comments)
-		if err != nil {
-			return fmt.Errorf("error reading 'comments': %w", err)
-		}
-	}
-
-	if raw, found := object["count"]; found {
-		err = json.Unmarshal(raw, &t.Count)
-		if err != nil {
-			return fmt.Errorf("error reading 'count': %w", err)
-		}
-	}
-
-	if raw, found := object["createdAt"]; found {
-		err = json.Unmarshal(raw, &t.CreatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'createdAt': %w", err)
-		}
-	}
-
-	if raw, found := object["deletedAt"]; found {
-		err = json.Unmarshal(raw, &t.DeletedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'deletedAt': %w", err)
-		}
-	}
-
-	if raw, found := object["description"]; found {
-		err = json.Unmarshal(raw, &t.Description)
-		if err != nil {
-			return fmt.Errorf("error reading 'description': %w", err)
-		}
-	}
-
-	if raw, found := object["id"]; found {
-		err = json.Unmarshal(raw, &t.Id)
-		if err != nil {
-			return fmt.Errorf("error reading 'id': %w", err)
-		}
-	}
-
-	if raw, found := object["imgUrl"]; found {
-		err = json.Unmarshal(raw, &t.ImgUrl)
-		if err != nil {
-			return fmt.Errorf("error reading 'imgUrl': %w", err)
-		}
-	}
-
-	if raw, found := object["isBook"]; found {
-		err = json.Unmarshal(raw, &t.IsBook)
-		if err != nil {
-			return fmt.Errorf("error reading 'isBook': %w", err)
-		}
-	}
-
-	if raw, found := object["isTrapItem"]; found {
-		err = json.Unmarshal(raw, &t.IsTrapItem)
-		if err != nil {
-			return fmt.Errorf("error reading 'isTrapItem': %w", err)
-		}
-	}
-
-	if raw, found := object["name"]; found {
-		err = json.Unmarshal(raw, &t.Name)
-		if err != nil {
-			return fmt.Errorf("error reading 'name': %w", err)
-		}
-	}
-
-	if raw, found := object["tags"]; found {
-		err = json.Unmarshal(raw, &t.Tags)
-		if err != nil {
-			return fmt.Errorf("error reading 'tags': %w", err)
-		}
-	}
-
-	if raw, found := object["updatedAt"]; found {
-		err = json.Unmarshal(raw, &t.UpdatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'updatedAt': %w", err)
-		}
-	}
-
-	return err
-}
-
-// AsItemDetail0 returns the union data inside the ItemDetail as a ItemDetail0
-func (t ItemDetail) AsItemDetail0() (ItemDetail0, error) {
-	var body ItemDetail0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemDetail0 overwrites any union data inside the ItemDetail as the provided ItemDetail0
-func (t *ItemDetail) FromItemDetail0(v ItemDetail0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemDetail0 performs a merge with any union data inside the ItemDetail, using the provided ItemDetail0
-func (t *ItemDetail) MergeItemDetail0(v ItemDetail0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsItemDetail1 returns the union data inside the ItemDetail as a ItemDetail1
-func (t ItemDetail) AsItemDetail1() (ItemDetail1, error) {
-	var body ItemDetail1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemDetail1 overwrites any union data inside the ItemDetail as the provided ItemDetail1
-func (t *ItemDetail) FromItemDetail1(v ItemDetail1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemDetail1 performs a merge with any union data inside the ItemDetail, using the provided ItemDetail1
-func (t *ItemDetail) MergeItemDetail1(v ItemDetail1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsItemDetail2 returns the union data inside the ItemDetail as a ItemDetail2
-func (t ItemDetail) AsItemDetail2() (ItemDetail2, error) {
-	var body ItemDetail2
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemDetail2 overwrites any union data inside the ItemDetail as the provided ItemDetail2
-func (t *ItemDetail) FromItemDetail2(v ItemDetail2) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemDetail2 performs a merge with any union data inside the ItemDetail, using the provided ItemDetail2
-func (t *ItemDetail) MergeItemDetail2(v ItemDetail2) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsItemDetail3 returns the union data inside the ItemDetail as a ItemDetail3
-func (t ItemDetail) AsItemDetail3() (ItemDetail3, error) {
-	var body ItemDetail3
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemDetail3 overwrites any union data inside the ItemDetail as the provided ItemDetail3
-func (t *ItemDetail) FromItemDetail3(v ItemDetail3) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemDetail3 performs a merge with any union data inside the ItemDetail, using the provided ItemDetail3
-func (t *ItemDetail) MergeItemDetail3(v ItemDetail3) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t ItemDetail) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = json.Unmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Code != nil {
-		object["code"], err = json.Marshal(t.Code)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'code': %w", err)
-		}
-	}
-
-	if t.Comments != nil {
-		object["comments"], err = json.Marshal(t.Comments)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'comments': %w", err)
-		}
-	}
-
-	if t.Count != nil {
-		object["count"], err = json.Marshal(t.Count)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'count': %w", err)
-		}
-	}
-
-	object["createdAt"], err = json.Marshal(t.CreatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'createdAt': %w", err)
-	}
-
-	object["deletedAt"], err = json.Marshal(t.DeletedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'deletedAt': %w", err)
-	}
-
-	object["description"], err = json.Marshal(t.Description)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'description': %w", err)
-	}
-
-	object["id"], err = json.Marshal(t.Id)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'id': %w", err)
-	}
-
-	object["imgUrl"], err = json.Marshal(t.ImgUrl)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'imgUrl': %w", err)
-	}
-
-	object["isBook"], err = json.Marshal(t.IsBook)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isBook': %w", err)
-	}
-
-	object["isTrapItem"], err = json.Marshal(t.IsTrapItem)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isTrapItem': %w", err)
-	}
-
-	if t.LikesByUsers != nil {
-		object["likesByUsers"], err = json.Marshal(t.LikesByUsers)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'likesByUsers': %w", err)
-		}
-	}
-
-	object["name"], err = json.Marshal(t.Name)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'name': %w", err)
-	}
-
-	if t.Tags != nil {
-		object["tags"], err = json.Marshal(t.Tags)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'tags': %w", err)
-		}
-	}
-
-	object["updatedAt"], err = json.Marshal(t.UpdatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'updatedAt': %w", err)
-	}
-
-	b, err = json.Marshal(object)
-	return b, err
-}
-
-func (t *ItemDetail) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["code"]; found {
-		err = json.Unmarshal(raw, &t.Code)
-		if err != nil {
-			return fmt.Errorf("error reading 'code': %w", err)
-		}
-	}
-
-	if raw, found := object["comments"]; found {
-		err = json.Unmarshal(raw, &t.Comments)
-		if err != nil {
-			return fmt.Errorf("error reading 'comments': %w", err)
-		}
-	}
-
-	if raw, found := object["count"]; found {
-		err = json.Unmarshal(raw, &t.Count)
-		if err != nil {
-			return fmt.Errorf("error reading 'count': %w", err)
-		}
-	}
-
-	if raw, found := object["createdAt"]; found {
-		err = json.Unmarshal(raw, &t.CreatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'createdAt': %w", err)
-		}
-	}
-
-	if raw, found := object["deletedAt"]; found {
-		err = json.Unmarshal(raw, &t.DeletedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'deletedAt': %w", err)
-		}
-	}
-
-	if raw, found := object["description"]; found {
-		err = json.Unmarshal(raw, &t.Description)
-		if err != nil {
-			return fmt.Errorf("error reading 'description': %w", err)
-		}
-	}
-
-	if raw, found := object["id"]; found {
-		err = json.Unmarshal(raw, &t.Id)
-		if err != nil {
-			return fmt.Errorf("error reading 'id': %w", err)
-		}
-	}
-
-	if raw, found := object["imgUrl"]; found {
-		err = json.Unmarshal(raw, &t.ImgUrl)
-		if err != nil {
-			return fmt.Errorf("error reading 'imgUrl': %w", err)
-		}
-	}
-
-	if raw, found := object["isBook"]; found {
-		err = json.Unmarshal(raw, &t.IsBook)
-		if err != nil {
-			return fmt.Errorf("error reading 'isBook': %w", err)
-		}
-	}
-
-	if raw, found := object["isTrapItem"]; found {
-		err = json.Unmarshal(raw, &t.IsTrapItem)
-		if err != nil {
-			return fmt.Errorf("error reading 'isTrapItem': %w", err)
-		}
-	}
-
-	if raw, found := object["likesByUsers"]; found {
-		err = json.Unmarshal(raw, &t.LikesByUsers)
-		if err != nil {
-			return fmt.Errorf("error reading 'likesByUsers': %w", err)
-		}
-	}
-
-	if raw, found := object["name"]; found {
-		err = json.Unmarshal(raw, &t.Name)
-		if err != nil {
-			return fmt.Errorf("error reading 'name': %w", err)
-		}
-	}
-
-	if raw, found := object["tags"]; found {
-		err = json.Unmarshal(raw, &t.Tags)
-		if err != nil {
-			return fmt.Errorf("error reading 'tags': %w", err)
-		}
-	}
-
-	if raw, found := object["updatedAt"]; found {
-		err = json.Unmarshal(raw, &t.UpdatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'updatedAt': %w", err)
-		}
-	}
-
-	return err
-}
-
-// AsItemSummary0 returns the union data inside the ItemSummary as a ItemSummary0
-func (t ItemSummary) AsItemSummary0() (ItemSummary0, error) {
-	var body ItemSummary0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemSummary0 overwrites any union data inside the ItemSummary as the provided ItemSummary0
-func (t *ItemSummary) FromItemSummary0(v ItemSummary0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemSummary0 performs a merge with any union data inside the ItemSummary, using the provided ItemSummary0
-func (t *ItemSummary) MergeItemSummary0(v ItemSummary0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsItemSummary1 returns the union data inside the ItemSummary as a ItemSummary1
-func (t ItemSummary) AsItemSummary1() (ItemSummary1, error) {
-	var body ItemSummary1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromItemSummary1 overwrites any union data inside the ItemSummary as the provided ItemSummary1
-func (t *ItemSummary) FromItemSummary1(v ItemSummary1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeItemSummary1 performs a merge with any union data inside the ItemSummary, using the provided ItemSummary1
-func (t *ItemSummary) MergeItemSummary1(v ItemSummary1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t ItemSummary) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = json.Unmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Code != nil {
-		object["code"], err = json.Marshal(t.Code)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'code': %w", err)
-		}
-	}
-
-	if t.Comments != nil {
-		object["comments"], err = json.Marshal(t.Comments)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'comments': %w", err)
-		}
-	}
-
-	if t.Count != nil {
-		object["count"], err = json.Marshal(t.Count)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'count': %w", err)
-		}
-	}
-
-	object["createdAt"], err = json.Marshal(t.CreatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'createdAt': %w", err)
-	}
-
-	object["deletedAt"], err = json.Marshal(t.DeletedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'deletedAt': %w", err)
-	}
-
-	object["description"], err = json.Marshal(t.Description)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'description': %w", err)
-	}
-
-	object["id"], err = json.Marshal(t.Id)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'id': %w", err)
-	}
-
-	object["imgUrl"], err = json.Marshal(t.ImgUrl)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'imgUrl': %w", err)
-	}
-
-	object["isBook"], err = json.Marshal(t.IsBook)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isBook': %w", err)
-	}
-
-	object["isLiked"], err = json.Marshal(t.IsLiked)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isLiked': %w", err)
-	}
-
-	object["isTrapItem"], err = json.Marshal(t.IsTrapItem)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'isTrapItem': %w", err)
-	}
-
-	object["likeCounts"], err = json.Marshal(t.LikeCounts)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'likeCounts': %w", err)
-	}
-
-	object["name"], err = json.Marshal(t.Name)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'name': %w", err)
-	}
-
-	if t.Tags != nil {
-		object["tags"], err = json.Marshal(t.Tags)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'tags': %w", err)
-		}
-	}
-
-	object["updatedAt"], err = json.Marshal(t.UpdatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'updatedAt': %w", err)
-	}
-
-	b, err = json.Marshal(object)
-	return b, err
-}
-
-func (t *ItemSummary) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["code"]; found {
-		err = json.Unmarshal(raw, &t.Code)
-		if err != nil {
-			return fmt.Errorf("error reading 'code': %w", err)
-		}
-	}
-
-	if raw, found := object["comments"]; found {
-		err = json.Unmarshal(raw, &t.Comments)
-		if err != nil {
-			return fmt.Errorf("error reading 'comments': %w", err)
-		}
-	}
-
-	if raw, found := object["count"]; found {
-		err = json.Unmarshal(raw, &t.Count)
-		if err != nil {
-			return fmt.Errorf("error reading 'count': %w", err)
-		}
-	}
-
-	if raw, found := object["createdAt"]; found {
-		err = json.Unmarshal(raw, &t.CreatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'createdAt': %w", err)
-		}
-	}
-
-	if raw, found := object["deletedAt"]; found {
-		err = json.Unmarshal(raw, &t.DeletedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'deletedAt': %w", err)
-		}
-	}
-
-	if raw, found := object["description"]; found {
-		err = json.Unmarshal(raw, &t.Description)
-		if err != nil {
-			return fmt.Errorf("error reading 'description': %w", err)
-		}
-	}
-
-	if raw, found := object["id"]; found {
-		err = json.Unmarshal(raw, &t.Id)
-		if err != nil {
-			return fmt.Errorf("error reading 'id': %w", err)
-		}
-	}
-
-	if raw, found := object["imgUrl"]; found {
-		err = json.Unmarshal(raw, &t.ImgUrl)
-		if err != nil {
-			return fmt.Errorf("error reading 'imgUrl': %w", err)
-		}
-	}
-
-	if raw, found := object["isBook"]; found {
-		err = json.Unmarshal(raw, &t.IsBook)
-		if err != nil {
-			return fmt.Errorf("error reading 'isBook': %w", err)
-		}
-	}
-
-	if raw, found := object["isLiked"]; found {
-		err = json.Unmarshal(raw, &t.IsLiked)
-		if err != nil {
-			return fmt.Errorf("error reading 'isLiked': %w", err)
-		}
-	}
-
-	if raw, found := object["isTrapItem"]; found {
-		err = json.Unmarshal(raw, &t.IsTrapItem)
-		if err != nil {
-			return fmt.Errorf("error reading 'isTrapItem': %w", err)
-		}
-	}
-
-	if raw, found := object["likeCounts"]; found {
-		err = json.Unmarshal(raw, &t.LikeCounts)
-		if err != nil {
-			return fmt.Errorf("error reading 'likeCounts': %w", err)
-		}
-	}
-
-	if raw, found := object["name"]; found {
-		err = json.Unmarshal(raw, &t.Name)
-		if err != nil {
-			return fmt.Errorf("error reading 'name': %w", err)
-		}
-	}
-
-	if raw, found := object["tags"]; found {
-		err = json.Unmarshal(raw, &t.Tags)
-		if err != nil {
-			return fmt.Errorf("error reading 'tags': %w", err)
-		}
-	}
-
-	if raw, found := object["updatedAt"]; found {
-		err = json.Unmarshal(raw, &t.UpdatedAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'updatedAt': %w", err)
-		}
-	}
-
-	return err
-}
+type PostReturnJSONRequestBody PostReturnJSONBody
