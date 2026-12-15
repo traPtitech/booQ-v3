@@ -473,7 +473,8 @@ paths:
       summary: "物品の貸出申請を承認します。"
       parameters:
         - schema:
-            type: "integer"
+            type: "string"
+            format: "uuid"
           name: "requestId"
           in: "path"
           required: true
@@ -506,7 +507,8 @@ paths:
       summary: "物品の貸出申請を拒否します。"
       parameters:
         - schema:
-            type: "integer"
+            type: "string"
+            format: "uuid"
           name: "requestId"
           in: "path"
           required: true
@@ -539,7 +541,8 @@ paths:
       summary: "物品の貸出申請をキャンセルします。"
       parameters:
         - schema:
-            type: "integer"
+            type: "string"
+            format: "uuid"
           name: "requestId"
           in: "path"
           required: true
@@ -559,7 +562,8 @@ paths:
       summary: "物品を返却します。"
       parameters:
         - schema:
-            type: "integer"
+            type: "string"
+            format: "uuid"
           name: "transactionId"
           in: "path"
           required: true
@@ -762,8 +766,9 @@ components:
       type: "object"
       properties:
         id:
-          type: "integer"
-          example: 1
+          type: "string"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
         itemId:
           type: "integer"
           example: 1
@@ -813,8 +818,9 @@ components:
       type: "object"
       properties:
         id:
-          type: "integer"
-          example: 1
+          type: "string"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
         itemId:
           type: "integer"
           example: 1
@@ -923,7 +929,8 @@ components:
       properties:
         id:
           type: "string"
-          example: "file_1234567890abcdef"
+          format: "uuid"
+          example: "123e4567-e89b-12d3-a456-426614174000"
         url:
           type: "string"
-          example: "https://booq-v3.trap.jp/files/file_1234567890abcdef"
+          example: "https://booq-v3.trap.jp/files/123e4567-e89b-12d3-a456-426614174000"
