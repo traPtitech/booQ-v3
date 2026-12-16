@@ -8,7 +8,7 @@ services:
       MYSQL_USERNAME: root
       MYSQL_PASSWORD: password
     volumes:
-      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     expose:
       - '3306'
     ports:
