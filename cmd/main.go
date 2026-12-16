@@ -11,9 +11,12 @@ import (
 	echomiddleware "github.com/labstack/echo/v4/middleware"
 	"github.com/labstack/gommon/log"
 	"github.com/traPtitech/booQ-v3/internal/domain"
+	"github.com/traPtitech/booQ-v3/internal/handler"
+	"github.com/traPtitech/booQ-v3/internal/handler/openapi"
 	"github.com/traPtitech/booQ-v3/internal/middleware"
 	"github.com/traPtitech/booQ-v3/internal/repository"
 	"github.com/traPtitech/booQ-v3/internal/storage"
+	"github.com/traPtitech/booQ-v3/internal/usecase"
 )
 
 func main() {
@@ -22,7 +25,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	_, err = repository.NewDB()
+	db, err := repository.NewDB()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,6 +61,13 @@ func main() {
 	}))
 	e.Use(echomiddleware.Recover())
 	e.Use(middleware.AuthMiddleware)
+
+	itemRepo := repository.NewItemRepository(db)
+
+	itemUC := usecase.NewItemUseCase(itemRepo)
+
+	h := handler.NewHandler(itemUC)
+	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))
 }
