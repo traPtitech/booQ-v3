@@ -11,26 +11,18 @@ import (
 	echomiddleware "github.com/labstack/echo/v4/middleware"
 	"github.com/labstack/gommon/log"
 	"github.com/traPtitech/booQ-v3/internal/domain"
-	"github.com/traPtitech/booQ-v3/internal/handler"
-	"github.com/traPtitech/booQ-v3/internal/handler/openapi"
 	"github.com/traPtitech/booQ-v3/internal/middleware"
 	"github.com/traPtitech/booQ-v3/internal/repository"
 	"github.com/traPtitech/booQ-v3/internal/storage"
-	"github.com/traPtitech/booQ-v3/internal/usecase"
 )
 
 func main() {
-	enableStorage, err := storageEnabled()
+	_, err := storageEnabled()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	db, err := repository.EstablishConnection()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	err = repository.Migrate(db)
+	_, err = repository.NewDB()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -38,7 +30,6 @@ func main() {
 	e := echo.New()
 
 	if os.Getenv("BOOQ_ENV") == "development" {
-		repository.SetLoggerInfo(db)
 		e.Logger.SetLevel(log.INFO)
 	}
 
@@ -67,32 +58,6 @@ func main() {
 	}))
 	e.Use(echomiddleware.Recover())
 	e.Use(middleware.AuthMiddleware)
-
-	// Repository
-	itemRepo := repository.NewItemRepository(db)
-	commentRepo := repository.NewCommentRepository(db)
-	fileRepo := repository.NewFileRepository(db)
-	ownershipRepo := repository.NewOwnershipRepository(db)
-	transactionRepo := repository.NewTransactionRepository(db)
-	equipmentTransactionRepo := repository.NewEquipmentTransactionRepository(db)
-	tagRepo := repository.NewTagRepository(db)
-	likeRepo := repository.NewLikeRepository(db)
-
-	// UseCase
-	itemUseCase := usecase.NewItemUseCase(itemRepo)
-	commentUsecase := usecase.NewCommentUsecase(commentRepo, itemRepo)
-	var fileUseCase usecase.FileUseCase
-	if enableStorage {
-		fileUseCase = usecase.NewFileUseCase(fileRepo, newFileStorage())
-	}
-	ownershipUseCase := usecase.NewOwnershipUseCase(ownershipRepo)
-	borrowingUseCase := usecase.NewBorrowingUseCase(transactionRepo, ownershipRepo, equipmentTransactionRepo, itemRepo)
-	tagUseCase := usecase.NewTagUseCase(tagRepo, itemRepo)
-	likeUseCase := usecase.NewLikeUseCase(likeRepo, itemRepo)
-
-	// Handler
-	h := handler.NewHandler(itemUseCase, commentUsecase, fileUseCase, ownershipUseCase, borrowingUseCase, tagUseCase, likeUseCase)
-	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))
 }
