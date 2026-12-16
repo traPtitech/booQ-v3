@@ -17,11 +17,34 @@
 
 ### 依存関係
 
-TODO: mermaidにしたい
+```mermaid
+classDiagram
+    Item "1" <-- "0..*" Ownership : item
+    Ownership *-- OwnerRef
+    OwnerRef ..> User : kind=user
+    OwnerRef ..> Group : kind=group
+    Ownership "1" <-- "0..*" TransactionRequest : source
+    Ownership "1" <-- "0..*" Transaction : source
+    TransactionRequest "0..1" <-- "0..1" Transaction : request
+    Item "1" <-- "0..*" Like : target
+    Item "1" <-- "0..*" Comment : target
+    Item "1" <-- "0..*" Tag : target
+    class File {
+        ID
+        Name
+        MimeType
+        CreatedAt
+    }
+```
 
-- handler -> usecase -> domain
-- usecase -> repository interface
-- repository implementation -> repository interface
+- Ownership: itemに対する所有権
+    - これを持つのは，GroupかUser
+        - Userは，そのままtraQのユーザー
+        - Groupは，たとえば"traP"グループの持ち物は備品を表すようにする，など（このほか，プロジェクトの所有物などを想定している）
+    - itemId, ownerKind(user or group), ownerIdでPRIMARY KEYとなる
+- Transaction: 実際の貸し借り
+- TransactionRequest: 実際に貸し借りする前の，貸出許可の申請を表す
+
 
 ## 例
 
