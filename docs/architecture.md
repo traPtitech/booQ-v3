@@ -115,7 +115,7 @@ func (h *Handler) GetItems(c echo.Context) error {
 }
 ```
 
-また、repositoryパッケージに、ItemRepositoryインターフェースの実装を定義します。(ここではsqlxを使用していますが、実際の実装はgormです)
+また、repositoryパッケージに、ItemRepositoryインターフェースの実装を定義します。(ここではsqlxを使用していますが、実際の実装はsqlcです。db/queriesにクエリを書き、mise gen-sqlcでコードを生成し、利用するという流れです)
 
 ```go
 package repository

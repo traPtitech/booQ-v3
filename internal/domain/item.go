@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type Item struct {
 	ID          int
@@ -8,6 +11,7 @@ type Item struct {
 	Description string
 	ImgUrl      string
 	ISBN        *string
+	Tags        []string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
@@ -26,7 +30,7 @@ type ItemSearchQuery struct {
 
 type ItemDetail struct {
 	Item       *Item
-	Tags       []*Tag
+	Comments   []*Comment
 	Likes      []*Like
 	Ownerships []*OwnershipDetail
 }
@@ -38,11 +42,18 @@ type OwnershipDetail struct {
 }
 
 type ItemRepository interface {
-	GetByID(id int) (*Item, error)
-	GetDetailByID(id int) (*ItemDetail, error)
+	GetByID(ctx context.Context, id int) (*Item, error)
+	GetDetailByID(ctx context.Context, id int) (*ItemDetail, error)
+	Create(ctx context.Context, item Item) (*Item, error)
+	// Update は ISBN・Tags が nil なら既存値を維持し、空文字・空配列なら削除する。
+	Update(ctx context.Context, item Item) (*Item, error)
+	Delete(ctx context.Context, id int) error
+}
+
+type ItemSearchRepository interface {
 	Search(query ItemSearchQuery) ([]*ItemDetail, error)
-	Create(item *Item) (*Item, error)
+}
+
+type ItemBatchRepository interface {
 	CreateBatch(items []*Item) ([]*Item, error)
-	Update(item *Item) (*Item, error)
-	Delete(id int) error
 }
