@@ -10,7 +10,7 @@ import (
 	"github.com/labstack/echo/v4"
 	echomiddleware "github.com/labstack/echo/v4/middleware"
 	"github.com/labstack/gommon/log"
-	"github.com/traPtitech/booQ-v3/.kavos113/base/domain"
+	"github.com/traPtitech/booQ-v3/internal/domain"
 	"github.com/traPtitech/booQ-v3/internal/middleware"
 	"github.com/traPtitech/booQ-v3/internal/repository"
 	"github.com/traPtitech/booQ-v3/internal/storage"
