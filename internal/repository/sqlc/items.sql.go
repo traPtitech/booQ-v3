@@ -7,18 +7,103 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
+	"time"
 )
 
-const getItemByID = `-- name: GetItemByID :one
-SELECT id, name, description, img_url, created_at, updated_at, deleted_at
-FROM items
-WHERE id = ?
-  AND deleted_at IS NULL
+const createItem = `-- name: CreateItem :execresult
+INSERT INTO items (name, description, img_url, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
 `
 
-func (q *Queries) GetItemByID(ctx context.Context, id int64) (Item, error) {
+type CreateItemParams struct {
+	Name        string
+	Description string
+	ImgUrl      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, createItem,
+		arg.Name,
+		arg.Description,
+		arg.ImgUrl,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+}
+
+const createItemTag = `-- name: CreateItemTag :exec
+INSERT INTO tags (item_id, name) VALUES (?, ?)
+`
+
+type CreateItemTagParams struct {
+	ItemID int64
+	Name   string
+}
+
+func (q *Queries) CreateItemTag(ctx context.Context, arg CreateItemTagParams) error {
+	_, err := q.db.ExecContext(ctx, createItemTag, arg.ItemID, arg.Name)
+	return err
+}
+
+const deleteItem = `-- name: DeleteItem :exec
+UPDATE items
+SET deleted_at = ?, updated_at = ?
+WHERE id = ? AND deleted_at IS NULL
+`
+
+type DeleteItemParams struct {
+	DeletedAt sql.NullTime
+	UpdatedAt time.Time
+	ID        int64
+}
+
+func (q *Queries) DeleteItem(ctx context.Context, arg DeleteItemParams) error {
+	_, err := q.db.ExecContext(ctx, deleteItem, arg.DeletedAt, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const deleteItemISBN = `-- name: DeleteItemISBN :exec
+DELETE FROM item_isbns WHERE item_id = ?
+`
+
+func (q *Queries) DeleteItemISBN(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteItemISBN, itemID)
+	return err
+}
+
+const deleteItemTags = `-- name: DeleteItemTags :exec
+DELETE FROM tags WHERE item_id = ?
+`
+
+func (q *Queries) DeleteItemTags(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteItemTags, itemID)
+	return err
+}
+
+const getItemByID = `-- name: GetItemByID :one
+SELECT i.id, i.name, i.description, i.img_url, i.created_at, i.updated_at, i.deleted_at, b.isbn
+FROM items AS i
+LEFT JOIN item_isbns AS b ON b.item_id = i.id
+WHERE i.id = ? AND i.deleted_at IS NULL
+`
+
+type GetItemByIDRow struct {
+	ID          int64
+	Name        string
+	Description string
+	ImgUrl      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   sql.NullTime
+	Isbn        sql.NullString
+}
+
+func (q *Queries) GetItemByID(ctx context.Context, id int64) (GetItemByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getItemByID, id)
-	var i Item
+	var i GetItemByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -27,6 +112,231 @@ func (q *Queries) GetItemByID(ctx context.Context, id int64) (Item, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Isbn,
 	)
 	return i, err
+}
+
+const isItemInUse = `-- name: IsItemInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM transactions AS t WHERE t.item_id = ? AND t.status = 'borrowed'
+) OR EXISTS (
+    SELECT 1 FROM transaction_requests AS r WHERE r.item_id = ? AND r.status = 'pending'
+) AS in_use
+`
+
+type IsItemInUseParams struct {
+	ItemID int64
+}
+
+func (q *Queries) IsItemInUse(ctx context.Context, arg IsItemInUseParams) (sql.NullBool, error) {
+	row := q.db.QueryRowContext(ctx, isItemInUse, arg.ItemID, arg.ItemID)
+	var in_use sql.NullBool
+	err := row.Scan(&in_use)
+	return in_use, err
+}
+
+const listItemComments = `-- name: ListItemComments :many
+SELECT id, item_id, user_id, text, created_at, updated_at, deleted_at FROM comments
+WHERE item_id = ? AND deleted_at IS NULL
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListItemComments(ctx context.Context, itemID int64) ([]Comment, error) {
+	rows, err := q.db.QueryContext(ctx, listItemComments, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Comment
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.UserID,
+			&i.Text,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItemLikes = `-- name: ListItemLikes :many
+SELECT item_id, user_id FROM likes WHERE item_id = ? ORDER BY user_id
+`
+
+func (q *Queries) ListItemLikes(ctx context.Context, itemID int64) ([]Like, error) {
+	rows, err := q.db.QueryContext(ctx, listItemLikes, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Like
+	for rows.Next() {
+		var i Like
+		if err := rows.Scan(&i.ItemID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItemOwnerships = `-- name: ListItemOwnerships :many
+SELECT item_id, owner_kind, owner_id, quantity, policy, memo FROM ownerships WHERE item_id = ? ORDER BY owner_kind, owner_id
+`
+
+func (q *Queries) ListItemOwnerships(ctx context.Context, itemID int64) ([]Ownership, error) {
+	rows, err := q.db.QueryContext(ctx, listItemOwnerships, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Ownership
+	for rows.Next() {
+		var i Ownership
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.OwnerKind,
+			&i.OwnerID,
+			&i.Quantity,
+			&i.Policy,
+			&i.Memo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItemTags = `-- name: ListItemTags :many
+SELECT name FROM tags WHERE item_id = ? ORDER BY name
+`
+
+func (q *Queries) ListItemTags(ctx context.Context, itemID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listItemTags, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockItem = `-- name: LockItem :one
+SELECT id FROM items
+WHERE id = ? AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) LockItem(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, lockItem, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockItemOwnerships = `-- name: LockItemOwnerships :many
+SELECT owner_id FROM ownerships WHERE item_id = ? FOR UPDATE
+`
+
+func (q *Queries) LockItemOwnerships(ctx context.Context, itemID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, lockItemOwnerships, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var owner_id string
+		if err := rows.Scan(&owner_id); err != nil {
+			return nil, err
+		}
+		items = append(items, owner_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setItemISBN = `-- name: SetItemISBN :exec
+INSERT INTO item_isbns (item_id, isbn) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE isbn = VALUES(isbn)
+`
+
+type SetItemISBNParams struct {
+	ItemID int64
+	Isbn   string
+}
+
+func (q *Queries) SetItemISBN(ctx context.Context, arg SetItemISBNParams) error {
+	_, err := q.db.ExecContext(ctx, setItemISBN, arg.ItemID, arg.Isbn)
+	return err
+}
+
+const updateItem = `-- name: UpdateItem :exec
+UPDATE items
+SET name = ?, description = ?, img_url = ?, updated_at = ?
+WHERE id = ? AND deleted_at IS NULL
+`
+
+type UpdateItemParams struct {
+	Name        string
+	Description string
+	ImgUrl      string
+	UpdatedAt   time.Time
+	ID          int64
+}
+
+func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) error {
+	_, err := q.db.ExecContext(ctx, updateItem,
+		arg.Name,
+		arg.Description,
+		arg.ImgUrl,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
 }

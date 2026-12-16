@@ -6,15 +6,116 @@ package sqlc
 
 import (
 	"database/sql"
+	"database/sql/driver"
+	"fmt"
 	"time"
 )
 
-type Item struct {
-	ID          int64
-	Name        string
-	Description string
-	ImgUrl      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   sql.NullTime
+type OwnershipsOwnerKind string
+
+const (
+	OwnershipsOwnerKindUser  OwnershipsOwnerKind = "user"
+	OwnershipsOwnerKindGroup OwnershipsOwnerKind = "group"
+)
+
+func (e *OwnershipsOwnerKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = OwnershipsOwnerKind(s)
+	case string:
+		*e = OwnershipsOwnerKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for OwnershipsOwnerKind: %T", src)
+	}
+	return nil
+}
+
+type NullOwnershipsOwnerKind struct {
+	OwnershipsOwnerKind OwnershipsOwnerKind
+	Valid               bool // Valid is true if OwnershipsOwnerKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullOwnershipsOwnerKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.OwnershipsOwnerKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.OwnershipsOwnerKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullOwnershipsOwnerKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.OwnershipsOwnerKind), nil
+}
+
+type OwnershipsPolicy string
+
+const (
+	OwnershipsPolicyImmediate        OwnershipsPolicy = "immediate"
+	OwnershipsPolicyApprovalRequired OwnershipsPolicy = "approval_required"
+	OwnershipsPolicyDisable          OwnershipsPolicy = "disable"
+)
+
+func (e *OwnershipsPolicy) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = OwnershipsPolicy(s)
+	case string:
+		*e = OwnershipsPolicy(s)
+	default:
+		return fmt.Errorf("unsupported scan type for OwnershipsPolicy: %T", src)
+	}
+	return nil
+}
+
+type NullOwnershipsPolicy struct {
+	OwnershipsPolicy OwnershipsPolicy
+	Valid            bool // Valid is true if OwnershipsPolicy is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullOwnershipsPolicy) Scan(value interface{}) error {
+	if value == nil {
+		ns.OwnershipsPolicy, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.OwnershipsPolicy.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullOwnershipsPolicy) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.OwnershipsPolicy), nil
+}
+
+type Comment struct {
+	ID        int64
+	ItemID    int64
+	UserID    string
+	Text      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt sql.NullTime
+}
+
+type Like struct {
+	ItemID int64
+	UserID string
+}
+
+type Ownership struct {
+	ItemID    int64
+	OwnerKind OwnershipsOwnerKind
+	OwnerID   string
+	Quantity  int32
+	Policy    OwnershipsPolicy
+	Memo      string
 }
