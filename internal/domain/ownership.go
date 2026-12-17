@@ -1,6 +1,9 @@
 package domain
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type LendingPolicy string
 
@@ -44,6 +47,22 @@ func (o Ownership) Validate() error {
 	return nil
 }
 
+func (o Ownership) ChangeSettings(quantity int, policy LendingPolicy, memo string, borrowed int) (Ownership, error) {
+	o.Quantity = quantity
+	o.Policy = policy
+	o.Memo = memo
+
+	if err := o.Validate(); err != nil {
+		return Ownership{}, err
+	}
+
+	if o.Availability(borrowed).Available < 0 {
+		return Ownership{}, ErrInsufficientQuantity
+	}
+
+	return o, nil
+}
+
 type Availability struct {
 	Total     int
 	Borrowed  int
@@ -75,7 +94,7 @@ func (o Ownership) CheckQuantity(quantity int, borrowed int) error {
 		return ErrInvalidQuantity
 	}
 
-	if quantity > o.Quantity-borrowed {
+	if quantity > o.Availability(borrowed).Available {
 		return ErrInsufficientQuantity
 	}
 
@@ -83,9 +102,9 @@ func (o Ownership) CheckQuantity(quantity int, borrowed int) error {
 }
 
 type OwnershipRepository interface {
-	Get(key OwnershipKey) (*Ownership, error)
-	ListByItemID(itemID int) ([]*Ownership, error)
-	Create(ownership *Ownership) (*Ownership, error)
-	Save(ownership *Ownership) error
-	Delete(key OwnershipKey) error
+	Get(ctx context.Context, key OwnershipKey) (*Ownership, error)
+	ListByItemID(ctx context.Context, itemID int) ([]*Ownership, error)
+	Create(ctx context.Context, ownership *Ownership) (*Ownership, error)
+	Save(ctx context.Context, ownership *Ownership) error
+	Delete(ctx context.Context, key OwnershipKey) error
 }

@@ -319,3 +319,75 @@ func TestOwnershipCheckQuantity(t *testing.T) {
 		})
 	}
 }
+
+func TestOwnershipChangeSettings(t *testing.T) {
+	key := domain.OwnershipKey{
+		ItemID:    1,
+		OwnerKind: domain.OwnerUser,
+		OwnerID:   "alice",
+	}
+	original := domain.Ownership{
+		Key:      key,
+		Quantity: 3,
+		Policy:   domain.Immediate,
+		Memo:     "本棚",
+	}
+
+	tests := []struct {
+		name     string
+		quantity int
+		policy   domain.LendingPolicy
+		memo     string
+		borrowed int
+		want     domain.Ownership
+		wantErr  error
+	}{
+		{
+			name:     "success: reduce quantity to borrowed quantity",
+			quantity: 2,
+			policy:   domain.ApprovalRequired,
+			memo:     "倉庫",
+			borrowed: 2,
+			want: domain.Ownership{
+				Key:      key,
+				Quantity: 2,
+				Policy:   domain.ApprovalRequired,
+				Memo:     "倉庫",
+			},
+		},
+		{
+			name:     "success: set quantity to zero when nothing is borrowed",
+			quantity: 0,
+			policy:   domain.Disable,
+			want: domain.Ownership{
+				Key:      key,
+				Quantity: 0,
+				Policy:   domain.Disable,
+			},
+		},
+		{
+			name:     "failure: negative quantity",
+			quantity: -1,
+			policy:   domain.Immediate,
+			wantErr:  domain.ErrInvalidQuantity,
+		},
+		{
+			name:     "failure: quantity below borrowed quantity",
+			quantity: 1,
+			policy:   domain.Immediate,
+			borrowed: 2,
+			wantErr:  domain.ErrInsufficientQuantity,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			current := original
+			got, err := current.ChangeSettings(tc.quantity, tc.policy, tc.memo, tc.borrowed)
+
+			assert.ErrorIs(t, err, tc.wantErr)
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, original, current)
+		})
+	}
+}
