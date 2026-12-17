@@ -8,6 +8,7 @@ var (
 	ErrOwnershipInUse       = errors.New("ownership has active loans or requests")
 	ErrInvalidQuantity      = errors.New("invalid quantity")
 	ErrLendingDisabled      = errors.New("lending disabled")
+	ErrInvalidOwnerKind     = errors.New("invalid owner kind")
 	ErrInvalidPolicy        = errors.New("invalid policy")
 	ErrInsufficientQuantity = errors.New("insufficient quantity")
 )

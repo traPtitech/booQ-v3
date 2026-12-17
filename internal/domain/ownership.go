@@ -10,6 +10,15 @@ const (
 	Disable          LendingPolicy = "disable"
 )
 
+func ParseLendingPolicy(s string) (LendingPolicy, error) {
+	switch policy := LendingPolicy(s); policy {
+	case Immediate, ApprovalRequired, Disable:
+		return policy, nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrInvalidPolicy, s)
+	}
+}
+
 type OwnershipKey struct {
 	ItemID    int
 	OwnerKind OwnerKind

@@ -7,6 +7,60 @@ import (
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
 
+func TestParseLendingPolicy(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    domain.LendingPolicy
+		wantErr error
+	}{
+		{
+			name:  "success: immediate",
+			input: "immediate",
+			want:  domain.Immediate,
+		},
+		{
+			name:  "success: approval_required",
+			input: "approval_required",
+			want:  domain.ApprovalRequired,
+		},
+		{
+			name:  "success: disable",
+			input: "disable",
+			want:  domain.Disable,
+		},
+		{
+			name:    "failure: empty string",
+			input:   "",
+			wantErr: domain.ErrInvalidPolicy,
+		},
+		{
+			name:    "failure: unknown value",
+			input:   "unknown",
+			wantErr: domain.ErrInvalidPolicy,
+		},
+		{
+			name:    "failure: uppercase",
+			input:   "IMMEDIATE",
+			wantErr: domain.ErrInvalidPolicy,
+		},
+		{
+			name:    "failure: surrounding spaces",
+			input:   " immediate ",
+			wantErr: domain.ErrInvalidPolicy,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := domain.ParseLendingPolicy(tc.input)
+
+			assert.ErrorIs(t, err, tc.wantErr)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestOwnershipKeyOwner(t *testing.T) {
 	tests := []struct {
 		name string
