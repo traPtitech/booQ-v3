@@ -11,15 +11,29 @@ import (
 )
 
 type ownershipRepository struct {
-	db *sql.DB
+	q *sqlc.Queries
 }
 
 func NewOwnershipRepository(db *sql.DB) domain.OwnershipRepository {
-	return &ownershipRepository{db: db}
+	return &ownershipRepository{q: sqlc.New(db)}
+}
+
+func NewOwnershipTxManager(db *sql.DB) domain.TxManager[domain.OwnershipRepositories] {
+	return &txManager[domain.OwnershipRepositories]{
+		db: db,
+		repositories: func(q *sqlc.Queries) domain.OwnershipRepositories {
+			return domain.OwnershipRepositories{
+				Item:        &itemRepository{q: q},
+				Ownership:   &ownershipRepository{q: q},
+				Transaction: &transactionRepository{q: q},
+				Request:     &requestRepository{q: q},
+			}
+		},
+	}
 }
 
 func (r *ownershipRepository) Get(ctx context.Context, key domain.OwnershipKey) (*domain.Ownership, error) {
-	row, err := sqlc.New(r.db).GetOwnership(ctx, sqlc.GetOwnershipParams{
+	row, err := r.q.GetOwnership(ctx, sqlc.GetOwnershipParams{
 		ItemID:    int64(key.ItemID),
 		OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
 		OwnerID:   key.OwnerID,
@@ -35,7 +49,7 @@ func (r *ownershipRepository) Get(ctx context.Context, key domain.OwnershipKey) 
 }
 
 func (r *ownershipRepository) ListByItemID(ctx context.Context, itemID int) ([]*domain.Ownership, error) {
-	rows, err := sqlc.New(r.db).ListItemOwnerships(ctx, int64(itemID))
+	rows, err := r.q.ListItemOwnerships(ctx, int64(itemID))
 	if err != nil {
 		return nil, err
 	}
@@ -48,47 +62,56 @@ func (r *ownershipRepository) ListByItemID(ctx context.Context, itemID int) ([]*
 	return ownerships, nil
 }
 
+func (r *ownershipRepository) GetForUpdate(ctx context.Context, key domain.OwnershipKey) (*domain.Ownership, error) {
+	if _, err := r.q.LockItemForShare(ctx, int64(key.ItemID)); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, err
+	}
+
+	row, err := r.q.LockOwnership(ctx, sqlc.LockOwnershipParams{
+		ItemID:    int64(key.ItemID),
+		OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
+		OwnerID:   key.OwnerID,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return toDomainOwnership(row), nil
+}
+
 func (r *ownershipRepository) Create(ctx context.Context, ownership *domain.Ownership) (*domain.Ownership, error) {
 	if ownership.Quantity < 0 || ownership.Quantity > math.MaxInt32 {
 		return nil, domain.ErrInvalidQuantity
 	}
 
 	key := ownership.Key
-	var created sqlc.Ownership
-
-	err := withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		itemID, err := q.LockItem(ctx, int64(key.ItemID))
-		if err != nil {
-			return err
-		}
-
-		err = q.CreateOwnership(ctx, sqlc.CreateOwnershipParams{
-			ItemID:    itemID,
-			OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
-			OwnerID:   key.OwnerID,
-			Quantity:  int32(ownership.Quantity),
-			Policy:    sqlc.OwnershipsPolicy(ownership.Policy),
-			Memo:      ownership.Memo,
-		})
-		if errors.Is(err, errDuplicateEntry) {
-			return domain.ErrOwnershipAlreadyExists
-		}
-		if err != nil {
-			return err
-		}
-
-		created, err = q.GetOwnership(ctx, sqlc.GetOwnershipParams{
-			ItemID:    itemID,
-			OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
-			OwnerID:   key.OwnerID,
-		})
-		return err
-	})
+	itemID, err := r.q.LockItemForShare(ctx, int64(key.ItemID))
 	if err != nil {
 		return nil, err
 	}
 
-	return toDomainOwnership(created), nil
+	err = r.q.CreateOwnership(ctx, sqlc.CreateOwnershipParams{
+		ItemID:    itemID,
+		OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
+		OwnerID:   key.OwnerID,
+		Quantity:  int32(ownership.Quantity),
+		Policy:    sqlc.OwnershipsPolicy(ownership.Policy),
+		Memo:      ownership.Memo,
+	})
+	if errors.Is(err, errDuplicateEntry) {
+		return nil, domain.ErrOwnershipAlreadyExists
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return r.Get(ctx, key)
 }
 
 func (r *ownershipRepository) Save(ctx context.Context, ownership *domain.Ownership) error {
@@ -97,58 +120,31 @@ func (r *ownershipRepository) Save(ctx context.Context, ownership *domain.Owners
 	}
 
 	key := ownership.Key
-	return withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		itemID, err := q.LockItem(ctx, int64(key.ItemID))
-		if err != nil {
-			return err
-		}
-
-		params := sqlc.LockOwnershipParams{
-			ItemID:    itemID,
-			OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
-			OwnerID:   key.OwnerID,
-		}
-		if _, err := q.LockOwnership(ctx, params); err != nil {
-			return err
-		}
-
-		return q.UpdateOwnership(ctx, sqlc.UpdateOwnershipParams{
-			ItemID:    params.ItemID,
-			OwnerKind: params.OwnerKind,
-			OwnerID:   params.OwnerID,
-			Quantity:  int32(ownership.Quantity),
-			Policy:    sqlc.OwnershipsPolicy(ownership.Policy),
-			Memo:      ownership.Memo,
-		})
+	return r.q.UpdateOwnership(ctx, sqlc.UpdateOwnershipParams{
+		ItemID:    int64(key.ItemID),
+		OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
+		OwnerID:   key.OwnerID,
+		Quantity:  int32(ownership.Quantity),
+		Policy:    sqlc.OwnershipsPolicy(ownership.Policy),
+		Memo:      ownership.Memo,
 	})
 }
 
 func (r *ownershipRepository) Delete(ctx context.Context, key domain.OwnershipKey) error {
-	return withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		itemID, err := q.LockItem(ctx, int64(key.ItemID))
-		if err != nil {
-			return err
-		}
+	params := sqlc.DeleteOwnershipParams{
+		ItemID:    int64(key.ItemID),
+		OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
+		OwnerID:   key.OwnerID,
+	}
+	inUse, err := r.q.IsOwnershipInUse(ctx, sqlc.IsOwnershipInUseParams(params))
+	if err != nil {
+		return err
+	}
+	if inUse.Bool {
+		return domain.ErrOwnershipInUse
+	}
 
-		params := sqlc.LockOwnershipParams{
-			ItemID:    itemID,
-			OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
-			OwnerID:   key.OwnerID,
-		}
-		if _, err := q.LockOwnership(ctx, params); err != nil {
-			return err
-		}
-
-		inUse, err := q.IsOwnershipInUse(ctx, sqlc.IsOwnershipInUseParams(params))
-		if err != nil {
-			return err
-		}
-		if inUse.Bool {
-			return domain.ErrOwnershipInUse
-		}
-
-		return q.DeleteOwnership(ctx, sqlc.DeleteOwnershipParams(params))
-	})
+	return r.q.DeleteOwnership(ctx, params)
 }
 
 func toDomainOwnership(row sqlc.Ownership) *domain.Ownership {

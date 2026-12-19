@@ -18,31 +18,45 @@ import (
 )
 
 // MockTxManager is a mock of TxManager interface.
-type MockTxManager struct {
+type MockTxManager[T any] struct {
 	ctrl     *gomock.Controller
-	recorder *MockTxManagerMockRecorder
+	recorder *MockTxManagerMockRecorder[T]
 	isgomock struct{}
 }
 
 // MockTxManagerMockRecorder is the mock recorder for MockTxManager.
-type MockTxManagerMockRecorder struct {
-	mock *MockTxManager
+type MockTxManagerMockRecorder[T any] struct {
+	mock *MockTxManager[T]
 }
 
 // NewMockTxManager creates a new mock instance.
-func NewMockTxManager(ctrl *gomock.Controller) *MockTxManager {
-	mock := &MockTxManager{ctrl: ctrl}
-	mock.recorder = &MockTxManagerMockRecorder{mock}
+func NewMockTxManager[T any](ctrl *gomock.Controller) *MockTxManager[T] {
+	mock := &MockTxManager[T]{ctrl: ctrl}
+	mock.recorder = &MockTxManagerMockRecorder[T]{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockTxManager) EXPECT() *MockTxManagerMockRecorder {
+func (m *MockTxManager[T]) EXPECT() *MockTxManagerMockRecorder[T] {
 	return m.recorder
 }
 
+// WithinReadOnlyTx mocks base method.
+func (m *MockTxManager[T]) WithinReadOnlyTx(ctx context.Context, fn func(T) error) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WithinReadOnlyTx", ctx, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// WithinReadOnlyTx indicates an expected call of WithinReadOnlyTx.
+func (mr *MockTxManagerMockRecorder[T]) WithinReadOnlyTx(ctx, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithinReadOnlyTx", reflect.TypeOf((*MockTxManager[T])(nil).WithinReadOnlyTx), ctx, fn)
+}
+
 // WithinTx mocks base method.
-func (m *MockTxManager) WithinTx(ctx context.Context, fn func(domain.TxRepositories) error) error {
+func (m *MockTxManager[T]) WithinTx(ctx context.Context, fn func(T) error) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "WithinTx", ctx, fn)
 	ret0, _ := ret[0].(error)
@@ -50,9 +64,9 @@ func (m *MockTxManager) WithinTx(ctx context.Context, fn func(domain.TxRepositor
 }
 
 // WithinTx indicates an expected call of WithinTx.
-func (mr *MockTxManagerMockRecorder) WithinTx(ctx, fn any) *gomock.Call {
+func (mr *MockTxManagerMockRecorder[T]) WithinTx(ctx, fn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithinTx", reflect.TypeOf((*MockTxManager)(nil).WithinTx), ctx, fn)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithinTx", reflect.TypeOf((*MockTxManager[T])(nil).WithinTx), ctx, fn)
 }
 
 // MockTxOwnershipRepository is a mock of TxOwnershipRepository interface.

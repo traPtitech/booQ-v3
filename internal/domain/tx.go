@@ -2,19 +2,10 @@ package domain
 
 import "context"
 
-type TxManager interface {
+type TxManager[T any] interface {
 	// WithinTx はfnが成功したらコミットし、エラーを返したらロールバックする
-	WithinTx(ctx context.Context, fn func(TxRepositories) error) error
-}
+	WithinTx(ctx context.Context, fn func(T) error) error
 
-type TxRepositories struct {
-	Ownership   TxOwnershipRepository
-	Transaction TransactionRepository
-	Request     RequestRepository
-}
-
-type TxOwnershipRepository interface {
-	OwnershipRepository
-	// GetForUpdate はOwnershipRepositoryのGetに加えて，ownershipsをロックする
-	GetForUpdate(ctx context.Context, key OwnershipKey) (*Ownership, error)
+	// WithinReadOnlyTx は複数の読み取りで同じスナップショットを使用する
+	WithinReadOnlyTx(ctx context.Context, fn func(T) error) error
 }
