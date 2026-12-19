@@ -1,0 +1,493 @@
+package repository
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/traPtitech/booQ-v3/internal/domain"
+	"github.com/traPtitech/booQ-v3/internal/usecase"
+)
+
+func TestTxManagerWithinTx(t *testing.T) {
+	tests := []struct {
+		name       string
+		failInsert bool
+	}{
+		{
+			name: "success: commit approval and loan",
+		},
+		{
+			name:       "failure: roll back approval when loan insert fails",
+			failInsert: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			db := setupTestDB(t)
+
+			_, err := db.ExecContext(ctx, `
+                INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+                VALUES (1, '本', '', '', NOW(), NOW())`)
+			require.NoError(t, err)
+
+			_, err = db.ExecContext(ctx, `
+                INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+                VALUES (1, 'group', 'alice', 3, 'approval_required', '')`)
+			require.NoError(t, err)
+
+			requests := NewRequestRepository(db)
+			loans := NewTransactionRepository(db)
+			manager := NewTxManager(db)
+			key := domain.OwnershipKey{
+				ItemID:    1,
+				OwnerKind: domain.OwnerGroup,
+				OwnerID:   "alice",
+			}
+			now := time.Now()
+			request, err := domain.NewTransactionRequest(key, "bob", 1, "読書", now.Add(time.Hour), true, now)
+			require.NoError(t, err)
+			_, err = requests.Create(ctx, &request)
+			require.NoError(t, err)
+
+			approved, loan, err := request.Approve("alice", "承認", now)
+			require.NoError(t, err)
+			if tc.failInsert {
+				// 存在しない申請を参照させ、貸出の INSERT で外部キー制約違反を起こす。
+				loan.RequestID = new(uuid.New())
+			}
+
+			err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+				if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
+					return err
+				}
+				if err := repos.Request.Save(ctx, &approved); err != nil {
+					return err
+				}
+				_, err := repos.Transaction.Create(ctx, &loan)
+				return err
+			})
+			if tc.failInsert {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+
+			saved, err := requests.GetByID(ctx, request.ID)
+			require.NoError(t, err)
+			got, err := loans.GetByID(ctx, loan.ID)
+			if tc.failInsert {
+				assert.Equal(t, domain.Pending, saved.Status)
+				require.ErrorIs(t, err, domain.ErrNotFound)
+			} else {
+				assert.Equal(t, domain.Approved, saved.Status)
+				require.NoError(t, err)
+				assert.Equal(t, &request.ID, got.RequestID)
+			}
+		})
+	}
+}
+
+// 貸出-貸出競合のテスト
+func TestConcurrentBorrow(t *testing.T) {
+	tests := []struct {
+		name   string
+		policy domain.LendingPolicy
+	}{
+		{
+			name:   "success: only one direct loan",
+			policy: domain.Immediate,
+		},
+		{
+			name:   "success: only one of two requests approved",
+			policy: domain.ApprovalRequired,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			db := setupTestDB(t)
+
+			_, err := db.ExecContext(ctx, `
+                INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+                VALUES (1, '本', '', '', NOW(), NOW())`)
+			require.NoError(t, err)
+
+			_, err = db.ExecContext(ctx, `
+                INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+                VALUES (1, 'user', 'alice', 1, ?, '')`, tc.policy)
+			require.NoError(t, err)
+
+			key := domain.OwnershipKey{
+				ItemID:    1,
+				OwnerKind: domain.OwnerUser,
+				OwnerID:   "alice",
+			}
+			requests := NewRequestRepository(db)
+			loans := NewTransactionRepository(db)
+			uc := usecase.NewTransactionUseCase(NewTxManager(db), requests, loans)
+			due := time.Now().Add(time.Hour)
+			var ids [2]uuid.UUID
+			if tc.policy == domain.ApprovalRequired {
+				for i := range ids {
+					request, err := uc.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+					require.NoError(t, err)
+					ids[i] = request.ID
+				}
+			}
+
+			start := make(chan struct{})
+			results := make(chan error, 2)
+			for _, id := range ids {
+				go func() {
+					<-start
+					var err error
+					if tc.policy == domain.ApprovalRequired {
+						_, err = uc.ApproveRequest(ctx, "alice", id, "")
+					} else {
+						_, err = uc.Borrow(ctx, key, "bob", 1, "読書", due, false)
+					}
+					results <- err
+				}()
+			}
+			close(start)
+			assert.ElementsMatch(t, []error{nil, domain.ErrInsufficientQuantity}, []error{<-results, <-results})
+
+			borrowed, err := loans.SumBorrowedQuantity(ctx, key)
+			require.NoError(t, err)
+			assert.Equal(t, 1, borrowed)
+			if tc.policy == domain.ApprovalRequired {
+				rows, err := requests.List(ctx, domain.TransactionRequestQuery{})
+				require.NoError(t, err)
+				require.Len(t, rows, 2)
+				assert.ElementsMatch(t, []domain.RequestStatus{domain.Approved, domain.Pending}, []domain.RequestStatus{rows[0].Status, rows[1].Status})
+			}
+		})
+	}
+}
+
+// 同一リクエストに対して、承認/却下などが競合した場合
+func TestConcurrentRequestDecision(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	db := setupTestDB(t)
+
+	_, err := db.ExecContext(ctx, `
+        INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+        VALUES (1, '本', '', '', NOW(), NOW())`)
+	require.NoError(t, err)
+
+	_, err = db.ExecContext(ctx, `
+        INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+        VALUES (1, 'group', 'alice', 3, 'approval_required', '')`)
+	require.NoError(t, err)
+
+	key := domain.OwnershipKey{
+		ItemID:    1,
+		OwnerKind: domain.OwnerGroup,
+		OwnerID:   "alice",
+	}
+	requests := NewRequestRepository(db)
+	loans := NewTransactionRepository(db)
+	uc := usecase.NewTransactionUseCase(NewTxManager(db), requests, loans)
+	request, err := uc.RequestBorrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+	require.NoError(t, err)
+
+	actions := map[domain.RequestStatus]func() error{
+		domain.Approved: func() error {
+			_, err := uc.ApproveRequest(ctx, "alice", request.ID, "")
+			return err
+		},
+		domain.Cancelled: func() error {
+			return uc.CancelRequest(ctx, "bob", request.ID)
+		},
+		domain.Rejected: func() error {
+			_, err := uc.RejectRequest(ctx, "alice", request.ID, "不可")
+			return err
+		},
+	}
+
+	type result struct {
+		status domain.RequestStatus
+		err    error
+	}
+	start := make(chan struct{})
+	results := make(chan result, len(actions))
+	for status, action := range actions {
+		go func() {
+			<-start
+			results <- result{status, action()}
+		}()
+	}
+	close(start)
+	var winners []domain.RequestStatus
+	for range actions {
+		res := <-results
+		if res.err == nil {
+			winners = append(winners, res.status)
+		} else {
+			assert.ErrorIs(t, res.err, domain.ErrInvalidState)
+		}
+	}
+
+	saved, err := requests.GetByID(ctx, request.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []domain.RequestStatus{saved.Status}, winners)
+	rows, err := loans.List(ctx, nil)
+	require.NoError(t, err)
+	if saved.Status == domain.Approved {
+		require.Len(t, rows, 1)
+		assert.Equal(t, &request.ID, rows[0].RequestID)
+	} else {
+		assert.Empty(t, rows)
+	}
+}
+
+// ownershipの変更と貸出/承認が競合した場合
+func TestConcurrentOwnershipChange(t *testing.T) {
+	tests := []struct {
+		name         string
+		policy       domain.LendingPolicy
+		deleteItem   bool
+		changePolicy bool
+	}{
+		{
+			name:   "success: borrow or reduce quantity",
+			policy: domain.Immediate,
+		},
+		{
+			name:   "success: approve or reduce quantity",
+			policy: domain.ApprovalRequired,
+		},
+		{
+			name:         "success: request or disable lending",
+			policy:       domain.ApprovalRequired,
+			changePolicy: true,
+		},
+		{
+			name:       "success: borrow or delete item",
+			policy:     domain.Immediate,
+			deleteItem: true,
+		},
+		{
+			name:       "success: request or delete item",
+			policy:     domain.ApprovalRequired,
+			deleteItem: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			db := setupTestDB(t)
+
+			_, err := db.ExecContext(ctx, `
+                INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+                VALUES (1, '本', '', '', NOW(), NOW())`)
+			require.NoError(t, err)
+
+			_, err = db.ExecContext(ctx, `
+                INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+                VALUES (1, 'user', 'alice', 1, ?, '')`, tc.policy)
+			require.NoError(t, err)
+
+			key := domain.OwnershipKey{
+				ItemID:    1,
+				OwnerKind: domain.OwnerUser,
+				OwnerID:   "alice",
+			}
+			manager := NewTxManager(db)
+			items := NewItemRepository(db)
+			owners := NewOwnershipRepository(db)
+			loans := NewTransactionRepository(db)
+			requests := NewRequestRepository(db)
+			ownershipUC := usecase.NewOwnershipUseCase(items, owners, manager)
+			lending := usecase.NewTransactionUseCase(manager, requests, loans)
+			due := time.Now().Add(time.Hour)
+
+			next := domain.Ownership{Key: key, Policy: tc.policy, Quantity: 0}
+			if tc.changePolicy {
+				next.Quantity = 1
+				next.Policy = domain.Disable
+			}
+
+			var requestID uuid.UUID
+			if tc.policy == domain.ApprovalRequired && !tc.changePolicy && !tc.deleteItem {
+				request, err := lending.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+				require.NoError(t, err)
+				requestID = request.ID
+			}
+
+			start := make(chan struct{})
+			change := make(chan error, 1)
+			borrow := make(chan error, 1)
+			go func() {
+				<-start
+				if tc.deleteItem {
+					change <- items.Delete(ctx, key.ItemID)
+					return
+				}
+				_, err := ownershipUC.UpdateOwnership(ctx, key, next)
+				change <- err
+			}()
+			go func() {
+				<-start
+				var err error
+				switch {
+				case requestID != uuid.Nil:
+					_, err = lending.ApproveRequest(ctx, "alice", requestID, "")
+				case tc.policy == domain.ApprovalRequired:
+					_, err = lending.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+				default:
+					_, err = lending.Borrow(ctx, key, "bob", 1, "読書", due, false)
+				}
+				borrow <- err
+			}()
+			close(start)
+
+			changeErr, borrowErr := <-change, <-borrow
+			if changeErr == nil {
+				switch {
+				case tc.deleteItem:
+					require.ErrorIs(t, borrowErr, domain.ErrNotFound)
+				case tc.changePolicy:
+					require.ErrorIs(t, borrowErr, domain.ErrLendingDisabled)
+				default:
+					require.ErrorIs(t, borrowErr, domain.ErrInsufficientQuantity)
+				}
+			} else {
+				require.NoError(t, borrowErr)
+				if tc.deleteItem || tc.changePolicy {
+					require.ErrorIs(t, changeErr, domain.ErrOwnershipInUse)
+				} else {
+					require.ErrorIs(t, changeErr, domain.ErrInsufficientQuantity)
+				}
+			}
+
+			borrowed, err := loans.SumBorrowedQuantity(ctx, key)
+			require.NoError(t, err)
+			pending, err := requests.HasPending(ctx, key)
+			require.NoError(t, err)
+			current, err := owners.Get(ctx, key)
+			if tc.deleteItem && changeErr == nil {
+				require.ErrorIs(t, err, domain.ErrNotFound)
+				assert.Zero(t, borrowed)
+				assert.False(t, pending)
+				return
+			}
+			require.NoError(t, err)
+			assert.LessOrEqual(t, borrowed, current.Quantity)
+			if changeErr == nil {
+				assert.Equal(t, &next, current)
+			}
+			if tc.policy == domain.ApprovalRequired && requestID == uuid.Nil {
+				assert.Equal(t, borrowErr == nil, pending)
+				if pending {
+					assert.Equal(t, domain.ApprovalRequired, current.Policy)
+				}
+			} else if borrowErr == nil {
+				assert.Equal(t, 1, borrowed)
+			} else {
+				assert.Zero(t, borrowed)
+			}
+		})
+	}
+}
+
+func TestConcurrentReturn(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	db := setupTestDB(t)
+
+	_, err := db.ExecContext(ctx, `
+        INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+        VALUES (1, '本', '', '', NOW(), NOW())`)
+	require.NoError(t, err)
+
+	_, err = db.ExecContext(ctx, `
+        INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+        VALUES (1, 'user', 'alice', 3, 'immediate', '')`)
+	require.NoError(t, err)
+
+	key := domain.OwnershipKey{
+		ItemID:    1,
+		OwnerKind: domain.OwnerUser,
+		OwnerID:   "alice",
+	}
+	loans := NewTransactionRepository(db)
+	uc := usecase.NewTransactionUseCase(NewTxManager(db), NewRequestRepository(db), loans)
+	loan, err := uc.Borrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+	require.NoError(t, err)
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			_, err := uc.Return(ctx, loan.ID, "返却")
+			results <- err
+		}()
+	}
+	close(start)
+	assert.ElementsMatch(t, []error{nil, domain.ErrInvalidState}, []error{<-results, <-results})
+
+	saved, err := loans.GetByID(ctx, loan.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.Returned, saved.Status)
+	assert.Equal(t, "返却", saved.ReturnMessage)
+}
+
+func TestConcurrentOwnershipLocks(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	db := setupTestDB(t)
+
+	_, err := db.ExecContext(ctx, `
+        INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+        VALUES (1, '本', '', '', NOW(), NOW())`)
+	require.NoError(t, err)
+
+	_, err = db.ExecContext(ctx, `
+        INSERT INTO ownerships (item_id, owner_kind, owner_id, quantity, policy, memo)
+        VALUES (1, 'user', 'alice', 3, 'immediate', ''),
+               (1, 'group', 'alice', 3, 'immediate', '')`)
+	require.NoError(t, err)
+
+	manager := NewTxManager(db)
+	loans := NewTransactionRepository(db)
+	uc := usecase.NewTransactionUseCase(manager, NewRequestRepository(db), loans)
+	key := domain.OwnershipKey{
+		ItemID:    1,
+		OwnerKind: domain.OwnerUser,
+		OwnerID:   "alice",
+	}
+	other := key
+	other.OwnerKind = domain.OwnerGroup
+
+	// 一方の所有情報をロックしたまま、別の所有者からの貸出が完了することを確認する。
+	err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
+			return err
+		}
+
+		result := make(chan error, 1)
+		go func() {
+			_, err := uc.Borrow(ctx, other, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+			result <- err
+		}()
+		return <-result
+	})
+	require.NoError(t, err)
+
+	borrowed, err := loans.SumBorrowedQuantity(ctx, other)
+	require.NoError(t, err)
+	assert.Equal(t, 1, borrowed)
+}
