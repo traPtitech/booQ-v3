@@ -123,15 +123,18 @@ func (e TransactionRequestOwnerKind) Valid() bool {
 
 // Defines values for TransactionRequestStatus.
 const (
-	Approved TransactionRequestStatus = "approved"
-	Pending  TransactionRequestStatus = "pending"
-	Rejected TransactionRequestStatus = "rejected"
+	Approved  TransactionRequestStatus = "approved"
+	Cancelled TransactionRequestStatus = "cancelled"
+	Pending   TransactionRequestStatus = "pending"
+	Rejected  TransactionRequestStatus = "rejected"
 )
 
 // Valid indicates whether the value is a known member of the TransactionRequestStatus enum.
 func (e TransactionRequestStatus) Valid() bool {
 	switch e {
 	case Approved:
+		return true
+	case Cancelled:
 		return true
 	case Pending:
 		return true
@@ -144,6 +147,9 @@ func (e TransactionRequestStatus) Valid() bool {
 
 // BorrowRequest defines model for borrowRequest.
 type BorrowRequest struct {
+	// BorrowInClubRoom Example: true
+	BorrowInClubRoom *bool `json:"borrowInClubRoom,omitempty"`
+
 	// BorrowerId Example: kavos
 	BorrowerId *string `json:"borrowerId,omitempty"`
 
