@@ -216,7 +216,6 @@ func (r *itemRepository) Delete(ctx context.Context, id int) error {
 			return err
 		}
 
-		// 貸出・申請が参照する所有行もロックしてから利用状況を確認する。
 		if _, err := q.LockItemOwnerships(ctx, itemID); err != nil {
 			return err
 		}
@@ -304,18 +303,5 @@ func toDomainLike(row sqlc.Like) *domain.Like {
 	return &domain.Like{
 		ItemID: int(row.ItemID),
 		UserID: row.UserID,
-	}
-}
-
-func toDomainOwnership(row sqlc.Ownership) *domain.Ownership {
-	return &domain.Ownership{
-		Key: domain.OwnershipKey{
-			ItemID:    int(row.ItemID),
-			OwnerKind: domain.OwnerKind(row.OwnerKind),
-			OwnerID:   row.OwnerID,
-		},
-		Quantity: int(row.Quantity),
-		Policy:   domain.LendingPolicy(row.Policy),
-		Memo:     row.Memo,
 	}
 }
