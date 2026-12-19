@@ -14,22 +14,12 @@ type ownershipRepository struct {
 	q *sqlc.Queries
 }
 
-func NewOwnershipRepository(db *sql.DB) domain.OwnershipRepository {
+func NewOwnershipRepository(db sqlc.DBTX) domain.OwnershipRepository {
 	return &ownershipRepository{q: sqlc.New(db)}
 }
 
-func NewOwnershipTxManager(db *sql.DB) domain.TxManager[domain.OwnershipRepositories] {
-	return &txManager[domain.OwnershipRepositories]{
-		db: db,
-		repositories: func(q *sqlc.Queries) domain.OwnershipRepositories {
-			return domain.OwnershipRepositories{
-				Item:        &itemRepository{q: q},
-				Ownership:   &ownershipRepository{q: q},
-				Transaction: &transactionRepository{q: q},
-				Request:     &requestRepository{q: q},
-			}
-		},
-	}
+func NewTxOwnershipRepository(tx *sql.Tx) domain.TxOwnershipRepository {
+	return &ownershipRepository{q: sqlc.New(tx)}
 }
 
 func (r *ownershipRepository) Get(ctx context.Context, key domain.OwnershipKey) (*domain.Ownership, error) {

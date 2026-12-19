@@ -15,21 +15,8 @@ type transactionRepository struct {
 	q *sqlc.Queries
 }
 
-func NewTransactionRepository(db *sql.DB) domain.TransactionRepository {
+func NewTransactionRepository(db sqlc.DBTX) domain.TransactionRepository {
 	return &transactionRepository{q: sqlc.New(db)}
-}
-
-func NewLendingTxManager(db *sql.DB) domain.TxManager[domain.LendingRepositories] {
-	return &txManager[domain.LendingRepositories]{
-		db: db,
-		repositories: func(q *sqlc.Queries) domain.LendingRepositories {
-			return domain.LendingRepositories{
-				Ownership:   &ownershipRepository{q: q},
-				Transaction: &transactionRepository{q: q},
-				Request:     &requestRepository{q: q},
-			}
-		},
-	}
 }
 
 func (r *transactionRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Transaction, error) {

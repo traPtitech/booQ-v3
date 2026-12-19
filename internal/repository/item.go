@@ -14,17 +14,8 @@ type itemRepository struct {
 	q *sqlc.Queries
 }
 
-func NewItemRepository(db *sql.DB) domain.ItemRepository {
+func NewItemRepository(db sqlc.DBTX) domain.ItemRepository {
 	return &itemRepository{q: sqlc.New(db)}
-}
-
-func NewItemTxManager(db *sql.DB) domain.TxManager[domain.ItemRepository] {
-	return &txManager[domain.ItemRepository]{
-		db: db,
-		repositories: func(q *sqlc.Queries) domain.ItemRepository {
-			return &itemRepository{q: q}
-		},
-	}
 }
 
 func (r *itemRepository) GetByID(ctx context.Context, id int) (*domain.Item, error) {

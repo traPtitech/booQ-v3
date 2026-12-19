@@ -6,12 +6,18 @@ import (
 	"errors"
 
 	"github.com/traPtitech/booQ-v3/internal/domain"
-	"github.com/traPtitech/booQ-v3/internal/repository/sqlc"
 )
 
 type txManager[T any] struct {
 	db           *sql.DB
-	repositories func(*sqlc.Queries) T
+	repositories func(*sql.Tx) T
+}
+
+func NewTxManager[T any](db *sql.DB, repositories func(*sql.Tx) T) domain.TxManager[T] {
+	return &txManager[T]{
+		db:           db,
+		repositories: repositories,
+	}
 }
 
 func (m *txManager[T]) WithinTx(ctx context.Context, fn func(T) error) error {
@@ -45,7 +51,7 @@ func (m *txManager[T]) withTx(
 		_ = tx.Rollback()
 	}()
 
-	err = fn(m.repositories(sqlc.New(tx)))
+	err = fn(m.repositories(tx))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrNotFound
 	}
