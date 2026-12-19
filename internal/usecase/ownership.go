@@ -6,6 +6,13 @@ import (
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
 
+type OwnershipRepositories struct {
+	Item        domain.ItemRepository
+	Ownership   domain.TxOwnershipRepository
+	Transaction domain.TransactionRepository
+	Request     domain.RequestRepository
+}
+
 type OwnershipUseCase interface {
 	ListOwnership(ctx context.Context, itemID int) ([]*domain.Ownership, error)
 	CreateOwnership(ctx context.Context, ownership domain.Ownership) (*domain.Ownership, error)
@@ -15,12 +22,12 @@ type OwnershipUseCase interface {
 
 type ownershipUseCase struct {
 	ownershipRepo domain.OwnershipRepository
-	txManager     domain.TxManager[domain.OwnershipRepositories]
+	txManager     domain.TxManager[OwnershipRepositories]
 }
 
 func NewOwnershipUseCase(
 	ownershipRepo domain.OwnershipRepository,
-	txManager domain.TxManager[domain.OwnershipRepositories],
+	txManager domain.TxManager[OwnershipRepositories],
 ) OwnershipUseCase {
 	return &ownershipUseCase{
 		ownershipRepo: ownershipRepo,
@@ -42,7 +49,7 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 	}
 
 	var created *domain.Ownership
-	err := u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
+	err := u.txManager.WithinTx(ctx, func(repos OwnershipRepositories) error {
 		if _, err := repos.Item.GetByID(ctx, ownership.Key.ItemID); err != nil {
 			return err
 		}
@@ -65,7 +72,7 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
 	var updated *domain.Ownership
 
-	err := u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
+	err := u.txManager.WithinTx(ctx, func(repos OwnershipRepositories) error {
 		current, err := repos.Ownership.GetForUpdate(ctx, key)
 		if err != nil {
 			return err
@@ -114,7 +121,7 @@ func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.Owner
 }
 
 func (u *ownershipUseCase) DeleteOwnership(ctx context.Context, key domain.OwnershipKey) error {
-	return u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
+	return u.txManager.WithinTx(ctx, func(repos OwnershipRepositories) error {
 		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
 			return err
 		}
