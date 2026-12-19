@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -103,16 +104,24 @@ func TestPostItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				tc.setup(repo)
 			}
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			items := usecase.NewItemUseCase(repo)
-			h := handler.NewHandler(items)
+			items := usecase.NewItemUseCase(manager)
+			h := handler.NewHandler(items, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, "/items", strings.NewReader(tc.body))
@@ -311,16 +320,24 @@ func TestGetItemDetail(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinReadOnlyTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				tc.setup(repo)
 			}
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			items := usecase.NewItemUseCase(repo)
-			h := handler.NewHandler(items)
+			items := usecase.NewItemUseCase(manager)
+			h := handler.NewHandler(items, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
@@ -451,16 +468,24 @@ func TestPatchItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				tc.setup(repo)
 			}
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			items := usecase.NewItemUseCase(repo)
-			h := handler.NewHandler(items)
+			items := usecase.NewItemUseCase(manager)
+			h := handler.NewHandler(items, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
@@ -521,14 +546,22 @@ func TestDeleteItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
+			manager.EXPECT().
+				WithinTx(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+					return fn(repo)
+				})
+
 			tc.setup(repo)
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			items := usecase.NewItemUseCase(repo)
-			h := handler.NewHandler(items)
+			items := usecase.NewItemUseCase(manager)
+			h := handler.NewHandler(items, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
