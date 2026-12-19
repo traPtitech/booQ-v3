@@ -20,10 +20,13 @@ docker compose up -d --build
 
 ### mise tasks
 
-- `mise run test`: テスト実行
-- `mise run test -- --cover`: カバレッジありでテスト実行 プロジェクトルート下にcover.htmlが生成されます
-- `mise run gen-oapi`: OpenAPIのコード生成
-- `mise run gen-mock`: gomockのコード生成
-- `mise run gen-sqlc`: sqlcのコード生成
+- `mise test`: テスト実行
+- `mise test -- --cover`: カバレッジありでテスト実行 プロジェクトルート下にcover.htmlが生成されます
+- `mise gen-oapi`: OpenAPIのコード生成
+- `mise gen-mock`: gomockのコード生成
+- `mise gen-sqlc`: sqlcのコード生成
+- `mise lint`
+- `mise fmt`
+- `mise build`
 
 なお，テスト実行時にはDockerが使えるようにしておく必要があります（Docker Desktopを起動しておくなど）
