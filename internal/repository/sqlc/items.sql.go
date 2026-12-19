@@ -221,6 +221,18 @@ func (q *Queries) LockItem(ctx context.Context, id int64) (int64, error) {
 	return id_2, err
 }
 
+const lockItemForShare = `-- name: LockItemForShare :one
+SELECT id FROM items WHERE id = ? AND deleted_at IS NULL
+LOCK IN SHARE MODE
+`
+
+func (q *Queries) LockItemForShare(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, lockItemForShare, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockItemOwnerships = `-- name: LockItemOwnerships :many
 SELECT owner_id FROM ownerships WHERE item_id = ? FOR UPDATE
 `

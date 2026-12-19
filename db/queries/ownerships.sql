@@ -13,7 +13,7 @@ WHERE o.item_id = ? AND i.deleted_at IS NULL
 ORDER BY o.owner_kind, o.owner_id;
 
 -- name: LockOwnership :one
-SELECT owner_id FROM ownerships
+SELECT * FROM ownerships
 WHERE item_id = ? AND owner_kind = ? AND owner_id = ?
 FOR UPDATE;
 

@@ -118,7 +118,7 @@ func (q *Queries) ListItemOwnerships(ctx context.Context, itemID int64) ([]Owner
 }
 
 const lockOwnership = `-- name: LockOwnership :one
-SELECT owner_id FROM ownerships
+SELECT item_id, owner_kind, owner_id, quantity, policy, memo FROM ownerships
 WHERE item_id = ? AND owner_kind = ? AND owner_id = ?
 FOR UPDATE
 `
@@ -129,11 +129,18 @@ type LockOwnershipParams struct {
 	OwnerID   string
 }
 
-func (q *Queries) LockOwnership(ctx context.Context, arg LockOwnershipParams) (string, error) {
+func (q *Queries) LockOwnership(ctx context.Context, arg LockOwnershipParams) (Ownership, error) {
 	row := q.db.QueryRowContext(ctx, lockOwnership, arg.ItemID, arg.OwnerKind, arg.OwnerID)
-	var owner_id string
-	err := row.Scan(&owner_id)
-	return owner_id, err
+	var i Ownership
+	err := row.Scan(
+		&i.ItemID,
+		&i.OwnerKind,
+		&i.OwnerID,
+		&i.Quantity,
+		&i.Policy,
+		&i.Memo,
+	)
+	return i, err
 }
 
 const updateOwnership = `-- name: UpdateOwnership :exec
