@@ -384,7 +384,7 @@ paths:
       summary: "物品の貸出履歴を取得します。"
       parameters:
         - schema:
-            type: "string"
+            type: "integer"
           name: "itemId"
           in: "query"
           description: "指定した物品の貸出履歴を取得します。"
@@ -430,7 +430,7 @@ paths:
       summary: "物品の貸出申請を取得します。"
       parameters:
         - schema:
-            type: "string"
+            type: "integer"
           name: "itemId"
           in: "query"
           description: "指定した物品の貸出申請履歴を取得します。"

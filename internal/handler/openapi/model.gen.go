@@ -474,7 +474,7 @@ type PatchOwnershipParams struct {
 // GetBorrowRequestsParams defines parameters for GetBorrowRequests.
 type GetBorrowRequestsParams struct {
 	// ItemId 指定した物品の貸出申請履歴を取得します。
-	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+	ItemId *int `form:"itemId,omitempty" json:"itemId,omitempty"`
 
 	// OwnerKind 指定した所有者の種類(user or group)の貸出申請履歴を取得します。
 	OwnerKind *string `form:"ownerKind,omitempty" json:"ownerKind,omitempty"`
@@ -504,7 +504,7 @@ type PostBorrowRequestRejectJSONBody struct {
 // GetTransactionsParams defines parameters for GetTransactions.
 type GetTransactionsParams struct {
 	// ItemId 指定した物品の貸出履歴を取得します。
-	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+	ItemId *int `form:"itemId,omitempty" json:"itemId,omitempty"`
 }
 
 // PostReturnJSONBody defines parameters for PostReturn.
