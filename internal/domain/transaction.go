@@ -46,7 +46,7 @@ func NewTransaction(
 	purpose string,
 	dueAt time.Time,
 	borrowInClubRoom bool,
-	now time.Time,
+	now time.Time, // テストなどのために注入する
 ) (Transaction, error) {
 	if err := validateBorrowing(quantity, dueAt, now); err != nil {
 		return Transaction{}, err
