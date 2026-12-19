@@ -223,8 +223,7 @@ repositoryのテストでは、[testcontainers](https://golang.testcontainers.or
 
 ### ロックによる回避
 
-usecaseは [TxManager](../internal/domain/tx.go) の `WithinTx` で、同じDBトランザクションで実行する処理を指定します。
-repository側でこれらに同じDBトランザクションを共有させ、コールバックが成功したらコミットし、エラーを返したらロールバックします。
+[TxManager](../internal/domain/tx.go) がロックを担当します。`WithinTx`のfnで指定された処理は1つのトランザクションとなります。実際のトランザクションはrepositoryパッケージ内で実装します。
 
 ```go
 type TxManager interface {
