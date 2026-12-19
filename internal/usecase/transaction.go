@@ -44,18 +44,18 @@ type TransactionUseCase interface {
 }
 
 type transactionUseCase struct {
-	ownershipRepo   domain.OwnershipRepository
+	txManager       domain.TxManager
 	requestRepo     domain.RequestRepository
 	transactionRepo domain.TransactionRepository
 }
 
 func NewTransactionUseCase(
-	ownershipRepo domain.OwnershipRepository,
+	txManager domain.TxManager,
 	requestRepo domain.RequestRepository,
 	transactionRepo domain.TransactionRepository,
 ) TransactionUseCase {
 	return &transactionUseCase{
-		ownershipRepo:   ownershipRepo,
+		txManager:       txManager,
 		requestRepo:     requestRepo,
 		transactionRepo: transactionRepo,
 	}
@@ -70,38 +70,48 @@ func (u *transactionUseCase) Borrow(
 	dueAt time.Time,
 	borrowInClubRoom bool,
 ) (*domain.Transaction, error) {
-	ownership, err := u.ownershipRepo.Get(ctx, key)
+	var created *domain.Transaction
+
+	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		ownership, err := repos.Ownership.GetForUpdate(ctx, key)
+		if err != nil {
+			return err
+		}
+
+		if err := ownership.RequirePolicy(domain.Immediate); err != nil {
+			return err
+		}
+
+		borrowed, err := repos.Transaction.SumBorrowedQuantity(ctx, key)
+		if err != nil {
+			return err
+		}
+
+		if err := ownership.CheckQuantity(quantity, borrowed); err != nil {
+			return err
+		}
+
+		transaction, err := domain.NewTransaction(
+			key,
+			borrowerID,
+			quantity,
+			purpose,
+			dueAt,
+			borrowInClubRoom,
+			time.Now(),
+		)
+		if err != nil {
+			return err
+		}
+
+		created, err = repos.Transaction.Create(ctx, &transaction)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if err := ownership.RequirePolicy(domain.Immediate); err != nil {
-		return nil, err
-	}
-
-	borrowed, err := u.transactionRepo.SumBorrowedQuantity(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := ownership.CheckQuantity(quantity, borrowed); err != nil {
-		return nil, err
-	}
-
-	transaction, err := domain.NewTransaction(
-		key,
-		borrowerID,
-		quantity,
-		purpose,
-		dueAt,
-		borrowInClubRoom,
-		time.Now(),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return u.transactionRepo.Create(ctx, &transaction)
+	return created, nil
 }
 
 func (u *transactionUseCase) RequestBorrow(
@@ -113,34 +123,44 @@ func (u *transactionUseCase) RequestBorrow(
 	dueAt time.Time,
 	borrowInClubRoom bool,
 ) (*domain.TransactionRequest, error) {
-	ownership, err := u.ownershipRepo.Get(ctx, key)
+	var created *domain.TransactionRequest
+
+	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		ownership, err := repos.Ownership.GetForUpdate(ctx, key)
+		if err != nil {
+			return err
+		}
+
+		if err := ownership.RequirePolicy(domain.ApprovalRequired); err != nil {
+			return err
+		}
+
+		// 申請時には在庫を確保しないため、総数と比較して借りられるかチェック
+		if err := ownership.CheckQuantity(quantity, 0); err != nil {
+			return err
+		}
+
+		request, err := domain.NewTransactionRequest(
+			key,
+			borrowerID,
+			quantity,
+			purpose,
+			dueAt,
+			borrowInClubRoom,
+			time.Now(),
+		)
+		if err != nil {
+			return err
+		}
+
+		created, err = repos.Request.Create(ctx, &request)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if err := ownership.RequirePolicy(domain.ApprovalRequired); err != nil {
-		return nil, err
-	}
-
-	// 申請時には在庫を確保しないため、総数と比較して借りられるかチェック
-	if err := ownership.CheckQuantity(quantity, 0); err != nil {
-		return nil, err
-	}
-
-	request, err := domain.NewTransactionRequest(
-		key,
-		borrowerID,
-		quantity,
-		purpose,
-		dueAt,
-		borrowInClubRoom,
-		time.Now(),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return u.requestRepo.Create(ctx, &request)
+	return created, nil
 }
 
 func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.Transaction, error) {
@@ -153,30 +173,44 @@ func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, i
 		return nil, domain.ErrInvalidState
 	}
 
-	ownership, err := u.ownershipRepo.Get(ctx, request.OwnershipKey)
+	var created *domain.Transaction
+
+	err = u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		ownership, err := repos.Ownership.GetForUpdate(ctx, request.OwnershipKey)
+		if err != nil {
+			return err
+		}
+
+		if err := ownership.RequirePolicy(domain.ApprovalRequired); err != nil {
+			return err
+		}
+
+		borrowed, err := repos.Transaction.SumBorrowedQuantity(ctx, request.OwnershipKey)
+		if err != nil {
+			return err
+		}
+
+		if err := ownership.CheckQuantity(request.Quantity, borrowed); err != nil {
+			return err
+		}
+
+		approved, transaction, err := request.Approve(actor, message, time.Now())
+		if err != nil {
+			return err
+		}
+
+		if err := repos.Request.Save(ctx, &approved); err != nil {
+			return err
+		}
+
+		created, err = repos.Transaction.Create(ctx, &transaction)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if err := ownership.RequirePolicy(domain.ApprovalRequired); err != nil {
-		return nil, err
-	}
-
-	borrowed, err := u.transactionRepo.SumBorrowedQuantity(ctx, request.OwnershipKey)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := ownership.CheckQuantity(request.Quantity, borrowed); err != nil {
-		return nil, err
-	}
-
-	approved, transaction, err := request.Approve(actor, message, time.Now())
-	if err != nil {
-		return nil, err
-	}
-
-	return u.requestRepo.SaveApproval(ctx, &approved, &transaction)
+	return created, nil
 }
 
 func (u *transactionUseCase) RejectRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.TransactionRequest, error) {

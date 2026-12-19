@@ -14,23 +14,20 @@ type OwnershipUseCase interface {
 }
 
 type ownershipUseCase struct {
-	itemRepo        domain.ItemRepository
-	ownershipRepo   domain.OwnershipRepository
-	requestRepo     domain.RequestRepository
-	transactionRepo domain.TransactionRepository
+	itemRepo      domain.ItemRepository
+	ownershipRepo domain.OwnershipRepository
+	txManager     domain.TxManager
 }
 
 func NewOwnershipUseCase(
 	itemRepo domain.ItemRepository,
 	ownershipRepo domain.OwnershipRepository,
-	requestRepo domain.RequestRepository,
-	transactionRepo domain.TransactionRepository,
+	txManager domain.TxManager,
 ) OwnershipUseCase {
 	return &ownershipUseCase{
-		itemRepo:        itemRepo,
-		ownershipRepo:   ownershipRepo,
-		requestRepo:     requestRepo,
-		transactionRepo: transactionRepo,
+		itemRepo:      itemRepo,
+		ownershipRepo: ownershipRepo,
+		txManager:     txManager,
 	}
 }
 
@@ -59,66 +56,78 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 }
 
 func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
-	current, err := u.ownershipRepo.Get(ctx, key)
-	if err != nil {
-		return nil, err
-	}
+	var updated *domain.Ownership
 
-	if ownership.Key.ItemID != key.ItemID {
-		return nil, domain.ErrInvalidItemID
-	}
-
-	if ownership.Key.Owner() != key.Owner() {
-		return nil, domain.ErrOwnerChangeNotAllowed
-	}
-
-	if ownership.Policy != current.Policy {
-		pending, err := u.requestRepo.HasPending(ctx, key)
+	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		current, err := repos.Ownership.GetForUpdate(ctx, key)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if pending {
-			return nil, domain.ErrOwnershipInUse
-		}
-	}
 
-	borrowed, err := u.transactionRepo.SumBorrowedQuantity(ctx, key)
+		if ownership.Key.ItemID != key.ItemID {
+			return domain.ErrInvalidItemID
+		}
+
+		if ownership.Key.Owner() != key.Owner() {
+			return domain.ErrOwnerChangeNotAllowed
+		}
+
+		if ownership.Policy != current.Policy {
+			pending, err := repos.Request.HasPending(ctx, key)
+			if err != nil {
+				return err
+			}
+			if pending {
+				return domain.ErrOwnershipInUse
+			}
+		}
+
+		borrowed, err := repos.Transaction.SumBorrowedQuantity(ctx, key)
+		if err != nil {
+			return err
+		}
+
+		next, err := current.ChangeSettings(ownership.Quantity, ownership.Policy, ownership.Memo, borrowed)
+		if err != nil {
+			return err
+		}
+
+		if err := repos.Ownership.Save(ctx, &next); err != nil {
+			return err
+		}
+
+		updated = &next
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	next, err := current.ChangeSettings(ownership.Quantity, ownership.Policy, ownership.Memo, borrowed)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := u.ownershipRepo.Save(ctx, &next); err != nil {
-		return nil, err
-	}
-
-	return &next, nil
+	return updated, nil
 }
 
 func (u *ownershipUseCase) DeleteOwnership(ctx context.Context, key domain.OwnershipKey) error {
-	if _, err := u.ownershipRepo.Get(ctx, key); err != nil {
-		return err
-	}
+	return u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
+			return err
+		}
 
-	borrowed, err := u.transactionRepo.SumBorrowedQuantity(ctx, key)
-	if err != nil {
-		return err
-	}
-	if borrowed > 0 {
-		return domain.ErrOwnershipInUse
-	}
+		borrowed, err := repos.Transaction.SumBorrowedQuantity(ctx, key)
+		if err != nil {
+			return err
+		}
+		if borrowed > 0 {
+			return domain.ErrOwnershipInUse
+		}
 
-	pending, err := u.requestRepo.HasPending(ctx, key)
-	if err != nil {
-		return err
-	}
-	if pending {
-		return domain.ErrOwnershipInUse
-	}
+		pending, err := repos.Request.HasPending(ctx, key)
+		if err != nil {
+			return err
+		}
+		if pending {
+			return domain.ErrOwnershipInUse
+		}
 
-	return u.ownershipRepo.Delete(ctx, key)
+		return repos.Ownership.Delete(ctx, key)
+	})
 }

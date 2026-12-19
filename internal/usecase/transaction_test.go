@@ -24,17 +24,21 @@ func TestBorrow(t *testing.T) {
 	}
 	errSum := errors.New("sum failed")
 	errSave := errors.New("save failed")
+	errBegin := errors.New("begin failed")
+	errCommit := errors.New("commit failed")
 
 	tests := []struct {
-		name     string
-		quantity int
-		dueIn    time.Duration
-		policy   domain.LendingPolicy
-		getErr   error
-		borrowed *int
-		sumErr   error
-		saveErr  error
-		wantErr  error
+		name      string
+		beginErr  error
+		commitErr error
+		quantity  int
+		dueIn     time.Duration
+		policy    domain.LendingPolicy
+		getErr    error
+		borrowed  *int
+		sumErr    error
+		saveErr   error
+		wantErr   error
 	}{
 		{
 			name:     "success: borrow available items",
@@ -113,6 +117,20 @@ func TestBorrow(t *testing.T) {
 			saveErr:  errSave,
 			wantErr:  errSave,
 		},
+		{
+			name:     "failure: cannot begin transaction",
+			beginErr: errBegin,
+			wantErr:  errBegin,
+		},
+		{
+			name:      "failure: cannot commit transaction",
+			quantity:  1,
+			dueIn:     time.Hour,
+			policy:    domain.Immediate,
+			borrowed:  new(1),
+			commitErr: errCommit,
+			wantErr:   errCommit,
+		},
 	}
 
 	for _, tc := range tests {
@@ -122,8 +140,28 @@ func TestBorrow(t *testing.T) {
 				dueAt := now.Add(tc.dueIn)
 
 				ctrl := gomock.NewController(t)
-				ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				transactions := mock_domain.NewMockTransactionRepository(ctrl)
+
+				manager := mock_domain.NewMockTxManager(ctrl)
+				if tc.beginErr != nil {
+					manager.EXPECT().
+						WithinTx(t.Context(), gomock.Any()).
+						Return(tc.beginErr)
+				} else {
+					manager.EXPECT().
+						WithinTx(t.Context(), gomock.Any()).
+						DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
+							err := fn(domain.TxRepositories{
+								Ownership:   ownerships,
+								Transaction: transactions,
+							})
+							if err != nil {
+								return err
+							}
+							return tc.commitErr
+						})
+				}
 
 				var ownership *domain.Ownership
 				if tc.getErr == nil {
@@ -134,18 +172,22 @@ func TestBorrow(t *testing.T) {
 					}
 				}
 
-				ownerships.EXPECT().
-					Get(t.Context(), key).
-					Return(ownership, tc.getErr)
+				var lock *gomock.Call
+				if tc.beginErr == nil {
+					lock = ownerships.EXPECT().
+						GetForUpdate(t.Context(), key).
+						Return(ownership, tc.getErr)
+				}
 
 				if tc.borrowed != nil {
 					transactions.EXPECT().
 						SumBorrowedQuantity(t.Context(), key).
+						After(lock).
 						Return(*tc.borrowed, tc.sumErr)
 				}
 
 				var want *domain.Transaction
-				if tc.wantErr == nil || tc.saveErr != nil {
+				if tc.wantErr == nil || tc.saveErr != nil || tc.commitErr != nil {
 					transactions.EXPECT().
 						Create(t.Context(), gomock.Any()).
 						DoAndReturn(func(
@@ -170,12 +212,14 @@ func TestBorrow(t *testing.T) {
 								return nil, tc.saveErr
 							}
 
-							want = &expected
+							if tc.commitErr == nil {
+								want = &expected
+							}
 							return saved, nil
 						})
 				}
 
-				u := usecase.NewTransactionUseCase(ownerships, nil, transactions)
+				u := usecase.NewTransactionUseCase(manager, nil, nil)
 				got, err := u.Borrow(t.Context(), key, "alice", tc.quantity, "読書", dueAt, true)
 
 				require.ErrorIs(t, err, tc.wantErr)
@@ -267,7 +311,7 @@ func TestRequestBorrow(t *testing.T) {
 				dueAt := now.Add(tc.dueIn)
 
 				ctrl := gomock.NewController(t)
-				ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 
 				var ownership *domain.Ownership
@@ -280,7 +324,7 @@ func TestRequestBorrow(t *testing.T) {
 				}
 
 				ownerships.EXPECT().
-					Get(t.Context(), key).
+					GetForUpdate(t.Context(), key).
 					Return(ownership, tc.getErr)
 
 				var want *domain.TransactionRequest
@@ -314,7 +358,17 @@ func TestRequestBorrow(t *testing.T) {
 						})
 				}
 
-				u := usecase.NewTransactionUseCase(ownerships, requests, nil)
+				manager := mock_domain.NewMockTxManager(ctrl)
+				manager.EXPECT().
+					WithinTx(t.Context(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
+						return fn(domain.TxRepositories{
+							Ownership: ownerships,
+							Request:   requests,
+						})
+					})
+
+				u := usecase.NewTransactionUseCase(manager, nil, nil)
 				got, err := u.RequestBorrow(t.Context(), key, "alice", tc.quantity, "読書", dueAt, true)
 
 				require.ErrorIs(t, err, tc.wantErr)
@@ -333,9 +387,11 @@ func TestApproveRequest(t *testing.T) {
 	id := uuid.New()
 	errSum := errors.New("sum failed")
 	errSave := errors.New("save failed")
+	errCreate := errors.New("create failed")
 
 	tests := []struct {
 		name       string
+		createErr  error
 		requestErr error
 		status     domain.RequestStatus
 		quantity   int
@@ -446,6 +502,26 @@ func TestApproveRequest(t *testing.T) {
 			saveErr:  errSave,
 			wantErr:  errSave,
 		},
+		{
+			name:     "failure: request was decided before saving approval",
+			status:   domain.Pending,
+			quantity: 1,
+			dueIn:    time.Hour,
+			policy:   domain.ApprovalRequired,
+			borrowed: new(1),
+			saveErr:  domain.ErrInvalidState,
+			wantErr:  domain.ErrInvalidState,
+		},
+		{
+			name:      "failure: cannot create loan after saving approval",
+			status:    domain.Pending,
+			policy:    domain.ApprovalRequired,
+			quantity:  1,
+			dueIn:     time.Hour,
+			borrowed:  new(1),
+			createErr: errCreate,
+			wantErr:   errCreate,
+		},
 	}
 
 	for _, tc := range tests {
@@ -455,7 +531,7 @@ func TestApproveRequest(t *testing.T) {
 				dueAt := now.Add(tc.dueIn)
 
 				ctrl := gomock.NewController(t)
-				ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 				transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
@@ -474,11 +550,24 @@ func TestApproveRequest(t *testing.T) {
 				if tc.requestErr == nil {
 					request = new(original)
 				}
-				requests.EXPECT().
+				reader := mock_domain.NewMockRequestRepository(ctrl)
+				reader.EXPECT().
 					GetByID(t.Context(), id).
 					Return(request, tc.requestErr)
 
-				if tc.policy != "" || tc.getErr != nil {
+				manager := mock_domain.NewMockTxManager(ctrl)
+				var lockOwnership *gomock.Call
+				if tc.requestErr == nil && tc.status == domain.Pending {
+					manager.EXPECT().
+						WithinTx(t.Context(), gomock.Any()).
+						DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
+							return fn(domain.TxRepositories{
+								Ownership:   ownerships,
+								Request:     requests,
+								Transaction: transactions,
+							})
+						})
+
 					var ownership *domain.Ownership
 					if tc.getErr == nil {
 						ownership = &domain.Ownership{
@@ -488,30 +577,38 @@ func TestApproveRequest(t *testing.T) {
 						}
 					}
 
-					ownerships.EXPECT().
-						Get(t.Context(), key).
+					lockOwnership = ownerships.EXPECT().
+						GetForUpdate(t.Context(), key).
 						Return(ownership, tc.getErr)
 				}
 
 				if tc.borrowed != nil {
 					transactions.EXPECT().
 						SumBorrowedQuantity(t.Context(), key).
+						After(lockOwnership).
 						Return(*tc.borrowed, tc.sumErr)
 				}
 
 				var want *domain.Transaction
-				if tc.wantErr == nil || tc.saveErr != nil {
+				var save *gomock.Call
+				if tc.wantErr == nil || tc.saveErr != nil || tc.createErr != nil {
 					approved := original
 					approved.Status = domain.Approved
 					approved.DecidedAt = &now
 					approved.DecidedBy = "bob"
 					approved.ReplyMessage = "了解"
 
-					requests.EXPECT().
-						SaveApproval(t.Context(), &approved, gomock.Any()).
+					save = requests.EXPECT().
+						Save(t.Context(), &approved).
+						Return(tc.saveErr)
+				}
+
+				if tc.wantErr == nil || tc.createErr != nil {
+					transactions.EXPECT().
+						Create(t.Context(), gomock.Any()).
+						After(save).
 						DoAndReturn(func(
 							_ context.Context,
-							_ *domain.TransactionRequest,
 							saved *domain.Transaction,
 						) (*domain.Transaction, error) {
 							require.NotNil(t, saved)
@@ -530,8 +627,8 @@ func TestApproveRequest(t *testing.T) {
 								CheckedOutAt:     now,
 							}
 							assert.Equal(t, expected, *saved)
-							if tc.saveErr != nil {
-								return nil, tc.saveErr
+							if tc.createErr != nil {
+								return nil, tc.createErr
 							}
 
 							want = &expected
@@ -539,7 +636,7 @@ func TestApproveRequest(t *testing.T) {
 						})
 				}
 
-				u := usecase.NewTransactionUseCase(ownerships, requests, transactions)
+				u := usecase.NewTransactionUseCase(manager, reader, nil)
 				got, err := u.ApproveRequest(t.Context(), "bob", id, "了解")
 
 				require.ErrorIs(t, err, tc.wantErr)

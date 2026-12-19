@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -286,7 +287,7 @@ func TestPostOwnership(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(items, ownerships, nil, nil),
+				ownershipUseCase: usecase.NewOwnershipUseCase(items, ownerships, nil),
 			}
 			openapi.RegisterHandlers(e, h)
 
@@ -322,7 +323,7 @@ func TestPatchOwnership(t *testing.T) {
 		name       string
 		path       string
 		body       string
-		setup      func(*mock_domain.MockOwnershipRepository, *mock_domain.MockRequestRepository, *mock_domain.MockTransactionRepository)
+		setup      func(*mock_domain.MockTxOwnershipRepository, *mock_domain.MockRequestRepository, *mock_domain.MockTransactionRepository)
 		wantStatus int
 		wantBody   string
 	}{
@@ -331,12 +332,12 @@ func TestPatchOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 			body: `{"quantity": 2, "policy": "immediate"}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				transactions.EXPECT().
@@ -372,12 +373,12 @@ func TestPatchOwnership(t *testing.T) {
 				"description": "倉庫"
 			}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				requests.EXPECT().
@@ -412,12 +413,12 @@ func TestPatchOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 			body: `{"quantity": 2, "policy": "immediate"}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(nil, domain.ErrNotFound)
 			},
 			wantStatus: http.StatusNotFound,
@@ -433,12 +434,12 @@ func TestPatchOwnership(t *testing.T) {
 				"description": "倉庫"
 			}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 			},
 			wantStatus: http.StatusBadRequest,
@@ -449,12 +450,12 @@ func TestPatchOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 			body: `{"quantity": 2, "policy": "immediate"}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				transactions.EXPECT().
@@ -475,12 +476,12 @@ func TestPatchOwnership(t *testing.T) {
 				"description": "倉庫"
 			}`,
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				requests.EXPECT().
@@ -549,10 +550,22 @@ func TestPatchOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
+			manager := mock_domain.NewMockTxManager(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
+						return fn(domain.TxRepositories{
+							Ownership:   ownerships,
+							Request:     requests,
+							Transaction: transactions,
+						})
+
+					})
+
 				tc.setup(ownerships, requests, transactions)
 			}
 
@@ -560,7 +573,7 @@ func TestPatchOwnership(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, ownerships, requests, transactions),
+				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
 			}
 			openapi.RegisterHandlers(e, h)
 
@@ -596,7 +609,7 @@ func TestDeleteOwnership(t *testing.T) {
 		name string
 		path string
 
-		setup      func(*mock_domain.MockOwnershipRepository, *mock_domain.MockRequestRepository, *mock_domain.MockTransactionRepository)
+		setup      func(*mock_domain.MockTxOwnershipRepository, *mock_domain.MockRequestRepository, *mock_domain.MockTransactionRepository)
 		wantStatus int
 		wantBody   string
 	}{
@@ -605,12 +618,12 @@ func TestDeleteOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				transactions.EXPECT().
@@ -632,12 +645,12 @@ func TestDeleteOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(nil, domain.ErrNotFound)
 			},
 			wantStatus: http.StatusNotFound,
@@ -647,12 +660,12 @@ func TestDeleteOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				transactions.EXPECT().
@@ -667,12 +680,12 @@ func TestDeleteOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(current, nil)
 
 				transactions.EXPECT().
@@ -691,12 +704,12 @@ func TestDeleteOwnership(t *testing.T) {
 			path: "/items/7/ownerships?ownerKind=user&ownerId=alice",
 
 			setup: func(
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 				requests *mock_domain.MockRequestRepository,
 				transactions *mock_domain.MockTransactionRepository,
 			) {
 				ownerships.EXPECT().
-					Get(gomock.Any(), key).
+					GetForUpdate(gomock.Any(), key).
 					Return(nil, errors.New("get failed"))
 			},
 			wantStatus: http.StatusInternalServerError,
@@ -733,10 +746,22 @@ func TestDeleteOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
+			manager := mock_domain.NewMockTxManager(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
+						return fn(domain.TxRepositories{
+							Ownership:   ownerships,
+							Request:     requests,
+							Transaction: transactions,
+						})
+
+					})
+
 				tc.setup(ownerships, requests, transactions)
 			}
 
@@ -744,7 +769,7 @@ func TestDeleteOwnership(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, ownerships, requests, transactions),
+				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
 			}
 			openapi.RegisterHandlers(e, h)
 
