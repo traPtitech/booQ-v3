@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -11,6 +12,23 @@ import (
 	"github.com/traPtitech/booQ-v3/internal/domain"
 	"github.com/traPtitech/booQ-v3/internal/usecase"
 )
+
+func newLendingRepositoriesForTest(tx *sql.Tx) usecase.LendingRepositories {
+	return usecase.LendingRepositories{
+		Ownership:   NewTxOwnershipRepository(tx),
+		Transaction: NewTransactionRepository(tx),
+		Request:     NewRequestRepository(tx),
+	}
+}
+
+func newOwnershipRepositoriesForTest(tx *sql.Tx) usecase.OwnershipRepositories {
+	return usecase.OwnershipRepositories{
+		Item:        NewItemRepository(tx),
+		Ownership:   NewTxOwnershipRepository(tx),
+		Transaction: NewTransactionRepository(tx),
+		Request:     NewRequestRepository(tx),
+	}
+}
 
 func TestTxManagerWithinTx(t *testing.T) {
 	tests := []struct {
@@ -43,7 +61,7 @@ func TestTxManagerWithinTx(t *testing.T) {
 
 			requests := NewRequestRepository(db)
 			loans := NewTransactionRepository(db)
-			manager := NewTxManager(db)
+			manager := NewTxManager(db, newLendingRepositoriesForTest)
 			key := domain.OwnershipKey{
 				ItemID:    1,
 				OwnerKind: domain.OwnerGroup,
@@ -52,7 +70,7 @@ func TestTxManagerWithinTx(t *testing.T) {
 			now := time.Now()
 			request, err := domain.NewTransactionRequest(key, "bob", 1, "読書", now.Add(time.Hour), true, now)
 			require.NoError(t, err)
-			err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+			err = manager.WithinTx(ctx, func(repos usecase.LendingRepositories) error {
 				_, err := repos.Request.Create(ctx, &request)
 				return err
 			})
@@ -65,7 +83,7 @@ func TestTxManagerWithinTx(t *testing.T) {
 				loan.RequestID = new(uuid.New())
 			}
 
-			err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+			err = manager.WithinTx(ctx, func(repos usecase.LendingRepositories) error {
 				if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
 					return err
 				}
@@ -101,7 +119,7 @@ func TestTxManagerWithinReadOnlyTx(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	db := setupTestDB(t)
-	manager := NewTxManager(db)
+	manager := NewTxManager(db, newItemForTest)
 
 	_, err := db.ExecContext(ctx, `
         INSERT INTO items (id, name, description, img_url, created_at, updated_at)
@@ -109,9 +127,9 @@ func TestTxManagerWithinReadOnlyTx(t *testing.T) {
 	require.NoError(t, err)
 
 	var before, after *domain.ItemDetail
-	err = manager.WithinReadOnlyTx(ctx, func(repos domain.ReadOnlyRepositories) error {
+	err = manager.WithinReadOnlyTx(ctx, func(items domain.ItemRepository) error {
 		var err error
-		before, err = repos.Item.GetDetailByID(ctx, 1)
+		before, err = items.GetDetailByID(ctx, 1)
 		if err != nil {
 			return err
 		}
@@ -121,7 +139,7 @@ func TestTxManagerWithinReadOnlyTx(t *testing.T) {
 			return err
 		}
 
-		after, err = repos.Item.GetDetailByID(ctx, 1)
+		after, err = items.GetDetailByID(ctx, 1)
 		return err
 	})
 	require.NoError(t, err)
@@ -130,6 +148,25 @@ func TestTxManagerWithinReadOnlyTx(t *testing.T) {
 	current, err := usecase.NewItemUseCase(manager).GetItemDetailByID(ctx, 1)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"新着"}, current.Item.Tags)
+}
+
+func TestTxManagerReadOnlyRejectsWrite(t *testing.T) {
+	ctx := t.Context()
+	db := setupTestDB(t)
+	manager := NewTxManager(db, newItemForTest)
+
+	var writeErr error
+	err := manager.WithinReadOnlyTx(ctx, func(items domain.ItemRepository) error {
+		_, writeErr = items.Create(ctx, domain.Item{Name: "本"})
+		return writeErr
+	})
+	require.Error(t, writeErr)
+	require.ErrorIs(t, err, writeErr)
+
+	var count int
+	err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM items").Scan(&count)
+	require.NoError(t, err)
+	assert.Zero(t, count)
 }
 
 func TestConcurrentBorrow(t *testing.T) {
@@ -170,7 +207,7 @@ func TestConcurrentBorrow(t *testing.T) {
 			}
 			requests := NewRequestRepository(db)
 			loans := NewTransactionRepository(db)
-			uc := usecase.NewTransactionUseCase(NewTxManager(db), requests, loans)
+			uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), requests, loans)
 			due := time.Now().Add(time.Hour)
 			var ids [2]uuid.UUID
 			if tc.policy == domain.ApprovalRequired {
@@ -234,7 +271,7 @@ func TestConcurrentRequestDecision(t *testing.T) {
 	}
 	requests := NewRequestRepository(db)
 	loans := NewTransactionRepository(db)
-	uc := usecase.NewTransactionUseCase(NewTxManager(db), requests, loans)
+	uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), requests, loans)
 	request, err := uc.RequestBorrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
 	require.NoError(t, err)
 
@@ -342,12 +379,12 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 				OwnerKind: domain.OwnerUser,
 				OwnerID:   "alice",
 			}
-			manager := NewTxManager(db)
-			items := usecase.NewItemUseCase(manager)
+			manager := NewTxManager(db, newLendingRepositoriesForTest)
+			items := usecase.NewItemUseCase(NewTxManager(db, newItemForTest))
 			owners := NewOwnershipRepository(db)
 			loans := NewTransactionRepository(db)
 			requests := NewRequestRepository(db)
-			ownershipUC := usecase.NewOwnershipUseCase(owners, manager)
+			ownershipUC := usecase.NewOwnershipUseCase(owners, NewTxManager(db, newOwnershipRepositoriesForTest))
 			lending := usecase.NewTransactionUseCase(manager, requests, loans)
 			due := time.Now().Add(time.Hour)
 
@@ -461,7 +498,7 @@ func TestConcurrentReturn(t *testing.T) {
 		OwnerID:   "alice",
 	}
 	loans := NewTransactionRepository(db)
-	uc := usecase.NewTransactionUseCase(NewTxManager(db), NewRequestRepository(db), loans)
+	uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), NewRequestRepository(db), loans)
 	loan, err := uc.Borrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
 	require.NoError(t, err)
 
@@ -499,7 +536,7 @@ func TestConcurrentOwnershipLocks(t *testing.T) {
                (1, 'group', 'alice', 3, 'immediate', '')`)
 	require.NoError(t, err)
 
-	manager := NewTxManager(db)
+	manager := NewTxManager(db, newLendingRepositoriesForTest)
 	loans := NewTransactionRepository(db)
 	uc := usecase.NewTransactionUseCase(manager, NewRequestRepository(db), loans)
 	key := domain.OwnershipKey{
@@ -511,7 +548,7 @@ func TestConcurrentOwnershipLocks(t *testing.T) {
 	other.OwnerKind = domain.OwnerGroup
 
 	// 一方の所有情報をロックしたまま、別の所有者からの貸出が完了することを確認する。
-	err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	err = manager.WithinTx(ctx, func(repos usecase.LendingRepositories) error {
 		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
 			return err
 		}
