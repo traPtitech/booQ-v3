@@ -177,26 +177,6 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 	return items, nil
 }
 
-const returnTransaction = `-- name: ReturnTransaction :execrows
-UPDATE transactions
-SET status = 'returned', returned_at = ?, return_message = ?
-WHERE id = ? AND status = 'borrowed'
-`
-
-type ReturnTransactionParams struct {
-	ReturnedAt    sql.NullTime
-	ReturnMessage string
-	ID            string
-}
-
-func (q *Queries) ReturnTransaction(ctx context.Context, arg ReturnTransactionParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, returnTransaction, arg.ReturnedAt, arg.ReturnMessage, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const sumBorrowedQuantity = `-- name: SumBorrowedQuantity :one
 SELECT CAST(COALESCE(SUM(quantity), 0) AS SIGNED) AS borrowed
 FROM transactions
@@ -215,4 +195,24 @@ func (q *Queries) SumBorrowedQuantity(ctx context.Context, arg SumBorrowedQuanti
 	var borrowed int64
 	err := row.Scan(&borrowed)
 	return borrowed, err
+}
+
+const updateTransactionAsReturned = `-- name: UpdateTransactionAsReturned :execrows
+UPDATE transactions
+SET status = 'returned', returned_at = ?, return_message = ?
+WHERE id = ? AND status = 'borrowed'
+`
+
+type UpdateTransactionAsReturnedParams struct {
+	ReturnedAt    sql.NullTime
+	ReturnMessage string
+	ID            string
+}
+
+func (q *Queries) UpdateTransactionAsReturned(ctx context.Context, arg UpdateTransactionAsReturnedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateTransactionAsReturned, arg.ReturnedAt, arg.ReturnMessage, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

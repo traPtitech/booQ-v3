@@ -43,7 +43,7 @@ SELECT sqlc.arg(id), o.item_id, o.owner_kind, o.owner_id, sqlc.arg(borrower_id),
 FROM ownerships o JOIN items i ON i.id = o.item_id
 WHERE o.item_id = ? AND o.owner_kind = ? AND o.owner_id = ? AND i.deleted_at IS NULL;
 
--- name: ReturnTransaction :execrows
+-- name: UpdateTransactionAsReturned :execrows
 UPDATE transactions
 SET status = 'returned', returned_at = ?, return_message = ?
 WHERE id = ? AND status = 'borrowed';
