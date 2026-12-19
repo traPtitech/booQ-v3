@@ -14,18 +14,15 @@ type OwnershipUseCase interface {
 }
 
 type ownershipUseCase struct {
-	itemRepo      domain.ItemRepository
 	ownershipRepo domain.OwnershipRepository
-	txManager     domain.TxManager
+	txManager     domain.TxManager[domain.OwnershipRepositories]
 }
 
 func NewOwnershipUseCase(
-	itemRepo domain.ItemRepository,
 	ownershipRepo domain.OwnershipRepository,
-	txManager domain.TxManager,
+	txManager domain.TxManager[domain.OwnershipRepositories],
 ) OwnershipUseCase {
 	return &ownershipUseCase{
-		itemRepo:      itemRepo,
 		ownershipRepo: ownershipRepo,
 		txManager:     txManager,
 	}
@@ -44,21 +41,31 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 		return nil, domain.ErrInvalidItemID
 	}
 
-	if _, err := u.itemRepo.GetByID(ctx, ownership.Key.ItemID); err != nil {
+	var created *domain.Ownership
+	err := u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
+		if _, err := repos.Item.GetByID(ctx, ownership.Key.ItemID); err != nil {
+			return err
+		}
+
+		if err := ownership.Validate(); err != nil {
+			return err
+		}
+
+		var err error
+		created, err = repos.Ownership.Create(ctx, &ownership)
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
 
-	if err := ownership.Validate(); err != nil {
-		return nil, err
-	}
-
-	return u.ownershipRepo.Create(ctx, &ownership)
+	return created, nil
 }
 
 func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
 	var updated *domain.Ownership
 
-	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	err := u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
 		current, err := repos.Ownership.GetForUpdate(ctx, key)
 		if err != nil {
 			return err
@@ -107,7 +114,7 @@ func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.Owner
 }
 
 func (u *ownershipUseCase) DeleteOwnership(ctx context.Context, key domain.OwnershipKey) error {
-	return u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	return u.txManager.WithinTx(ctx, func(repos domain.OwnershipRepositories) error {
 		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
 			return err
 		}
