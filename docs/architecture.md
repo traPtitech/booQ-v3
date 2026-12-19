@@ -225,9 +225,9 @@ repositoryのテストでは、[testcontainers](https://golang.testcontainers.or
 
 #### TxManager
 
-[TxManager](../internal/domain/tx.go) がロックを担当します。`WithinTx`のfnで指定された処理は1つのトランザクションとなります。実際のトランザクションはrepositoryパッケージ内で実装します。`WithinReadOnlyTx`は読み取り専用のトランザクションです。
+トランザクション処理のために [TxManager](../internal/domain/tx.go) を使います。`WithinTx`のfnで指定された処理は1つのトランザクションとなります。`WithinReadOnlyTx`は読み取り専用のトランザクションです。実際にはrepositoryでトランザクションが実装されます。
 
-ジェネリクスの引数`T`はトランザクションの対象とするrepositoryを表します。たとえばここに`ItemRepository`と`OwnershipRepository`からなる構造体を指定した場合、この2つのテーブルがロックされます。
+ジェネリクスの引数`T`はトランザクションの対象とするrepositoryを表します。たとえばここに`ItemRepository`と`OwnershipRepository`からなる構造体を指定した場合、この2つのテーブルをトランザクションの対象とします。
 
 ```go
 type TxManager[T any] interface {
@@ -251,9 +251,29 @@ err := u.txManager.WithinTx(ctx, func(items domain.ItemRepository) error {
 })
 ```
 
-#### GetForUpdate
+#### ロック
 
-`TxOwnershipRepository.GetForUpdate`は、Ownershipの取得と同時にitemとownershipをロックします。
+ロックするには、対象のテーブルが含まれているトランザクションで`FOR UPDATE`などのSQLを実行します。`TxOwnershipRepository.GetForUpdate`は、Ownershipの取得と同時にitemとownershipをロックします。
+
+```go
+// repository/ownership.go
+func (r *ownershipRepository) GetForUpdate(ctx context.Context, key domain.OwnershipKey) (*domain.Ownership, error) {
+    if _, err := r.q.LockItemForShare(ctx, int64(key.ItemID)); err != nil {
+		...
+    }
+
+    row, err := r.q.LockOwnership(ctx, sqlc.LockOwnershipParams{
+        ItemID:    int64(key.ItemID),
+        OwnerKind: sqlc.OwnershipsOwnerKind(key.OwnerKind),
+        OwnerID:   key.OwnerID,
+    })
+    if err != nil {
+        return nil, err
+    }
+
+    return toDomainOwnership(row), nil
+}
+```
 
 #### 貸出-貸出競合の回避
 
