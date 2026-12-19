@@ -96,6 +96,176 @@ func (ns NullOwnershipsPolicy) Value() (driver.Value, error) {
 	return string(ns.OwnershipsPolicy), nil
 }
 
+type TransactionRequestsOwnerKind string
+
+const (
+	TransactionRequestsOwnerKindUser  TransactionRequestsOwnerKind = "user"
+	TransactionRequestsOwnerKindGroup TransactionRequestsOwnerKind = "group"
+)
+
+func (e *TransactionRequestsOwnerKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransactionRequestsOwnerKind(s)
+	case string:
+		*e = TransactionRequestsOwnerKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransactionRequestsOwnerKind: %T", src)
+	}
+	return nil
+}
+
+type NullTransactionRequestsOwnerKind struct {
+	TransactionRequestsOwnerKind TransactionRequestsOwnerKind
+	Valid                        bool // Valid is true if TransactionRequestsOwnerKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransactionRequestsOwnerKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransactionRequestsOwnerKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransactionRequestsOwnerKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransactionRequestsOwnerKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransactionRequestsOwnerKind), nil
+}
+
+type TransactionRequestsStatus string
+
+const (
+	TransactionRequestsStatusPending   TransactionRequestsStatus = "pending"
+	TransactionRequestsStatusApproved  TransactionRequestsStatus = "approved"
+	TransactionRequestsStatusRejected  TransactionRequestsStatus = "rejected"
+	TransactionRequestsStatusCancelled TransactionRequestsStatus = "cancelled"
+)
+
+func (e *TransactionRequestsStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransactionRequestsStatus(s)
+	case string:
+		*e = TransactionRequestsStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransactionRequestsStatus: %T", src)
+	}
+	return nil
+}
+
+type NullTransactionRequestsStatus struct {
+	TransactionRequestsStatus TransactionRequestsStatus
+	Valid                     bool // Valid is true if TransactionRequestsStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransactionRequestsStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransactionRequestsStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransactionRequestsStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransactionRequestsStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransactionRequestsStatus), nil
+}
+
+type TransactionsOwnerKind string
+
+const (
+	TransactionsOwnerKindUser  TransactionsOwnerKind = "user"
+	TransactionsOwnerKindGroup TransactionsOwnerKind = "group"
+)
+
+func (e *TransactionsOwnerKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransactionsOwnerKind(s)
+	case string:
+		*e = TransactionsOwnerKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransactionsOwnerKind: %T", src)
+	}
+	return nil
+}
+
+type NullTransactionsOwnerKind struct {
+	TransactionsOwnerKind TransactionsOwnerKind
+	Valid                 bool // Valid is true if TransactionsOwnerKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransactionsOwnerKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransactionsOwnerKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransactionsOwnerKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransactionsOwnerKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransactionsOwnerKind), nil
+}
+
+type TransactionsStatus string
+
+const (
+	TransactionsStatusBorrowed TransactionsStatus = "borrowed"
+	TransactionsStatusReturned TransactionsStatus = "returned"
+)
+
+func (e *TransactionsStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransactionsStatus(s)
+	case string:
+		*e = TransactionsStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransactionsStatus: %T", src)
+	}
+	return nil
+}
+
+type NullTransactionsStatus struct {
+	TransactionsStatus TransactionsStatus
+	Valid              bool // Valid is true if TransactionsStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransactionsStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransactionsStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransactionsStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransactionsStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransactionsStatus), nil
+}
+
 type Comment struct {
 	ID        int64
 	ItemID    int64
@@ -118,4 +288,38 @@ type Ownership struct {
 	Quantity  int32
 	Policy    OwnershipsPolicy
 	Memo      string
+}
+
+type Transaction struct {
+	ID               string
+	ItemID           int64
+	OwnerKind        TransactionsOwnerKind
+	OwnerID          string
+	BorrowerID       string
+	Quantity         int32
+	Purpose          string
+	DueAt            time.Time
+	BorrowInClubRoom bool
+	RequestID        sql.NullString
+	Status           TransactionsStatus
+	CheckedOutAt     time.Time
+	ReturnedAt       sql.NullTime
+	ReturnMessage    string
+}
+
+type TransactionRequest struct {
+	ID               string
+	ItemID           int64
+	OwnerKind        TransactionRequestsOwnerKind
+	OwnerID          string
+	BorrowerID       string
+	Quantity         int32
+	Purpose          string
+	DueAt            time.Time
+	BorrowInClubRoom bool
+	Status           TransactionRequestsStatus
+	CreatedAt        time.Time
+	DecidedAt        sql.NullTime
+	DecidedBy        sql.NullString
+	ReplyMessage     string
 }

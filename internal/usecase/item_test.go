@@ -1,6 +1,7 @@
 package usecase_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -67,12 +68,20 @@ func TestCreateItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
+			manager.EXPECT().
+				WithinTx(t.Context(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+					return fn(repo)
+				})
+
 			repo.EXPECT().
 				Create(t.Context(), tc.wantSave).
 				Return(tc.want, tc.repoErr)
 
-			u := usecase.NewItemUseCase(repo)
+			u := usecase.NewItemUseCase(manager)
 			got, err := u.CreateItem(t.Context(), tc.input)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -116,14 +125,22 @@ func TestGetItemDetailByID(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if !tc.skipRepo {
+				manager.EXPECT().
+					WithinReadOnlyTx(t.Context(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				repo.EXPECT().
 					GetDetailByID(t.Context(), tc.id).
 					Return(tc.want, tc.repoErr)
 			}
 
-			u := usecase.NewItemUseCase(repo)
+			u := usecase.NewItemUseCase(manager)
 			got, err := u.GetItemDetailByID(t.Context(), tc.id)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -223,14 +240,22 @@ func TestUpdateItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if tc.wantSave != nil {
+				manager.EXPECT().
+					WithinTx(t.Context(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				repo.EXPECT().
 					Update(t.Context(), *tc.wantSave).
 					Return(tc.want, tc.repoErr)
 			}
 
-			u := usecase.NewItemUseCase(repo)
+			u := usecase.NewItemUseCase(manager)
 			got, err := u.UpdateItem(t.Context(), tc.input)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -273,14 +298,22 @@ func TestDeleteItem(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := mock_domain.NewMockItemRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[domain.ItemRepository](ctrl)
+			repo := mock_domain.NewMockItemRepository(ctrl)
 			if !tc.skipRepo {
+				manager.EXPECT().
+					WithinTx(t.Context(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(domain.ItemRepository) error) error {
+						return fn(repo)
+					})
+
 				repo.EXPECT().
 					Delete(t.Context(), tc.id).
 					Return(tc.repoErr)
 			}
 
-			u := usecase.NewItemUseCase(repo)
+			u := usecase.NewItemUseCase(manager)
 			err := u.DeleteItem(t.Context(), tc.id)
 
 			assert.ErrorIs(t, err, tc.wantErr)

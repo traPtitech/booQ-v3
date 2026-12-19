@@ -49,3 +49,7 @@ SELECT * FROM likes WHERE item_id = ? ORDER BY user_id;
 
 -- name: LockItemOwnerships :many
 SELECT owner_id FROM ownerships WHERE item_id = ? FOR UPDATE;
+
+-- name: LockItemForShare :one
+SELECT id FROM items WHERE id = ? AND deleted_at IS NULL
+LOCK IN SHARE MODE;

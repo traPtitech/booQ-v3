@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
@@ -62,11 +63,25 @@ func main() {
 	e.Use(echomiddleware.Recover())
 	e.Use(middleware.AuthMiddleware)
 
-	itemRepo := repository.NewItemRepository(db)
+	ownershipRepo := repository.NewOwnershipRepository(db)
 
-	itemUC := usecase.NewItemUseCase(itemRepo)
+	itemTxManager := repository.NewTxManager(db, func(tx *sql.Tx) domain.ItemRepository {
+		return repository.NewItemRepository(tx)
+	})
 
-	h := handler.NewHandler(itemUC)
+	ownershipTxManager := repository.NewTxManager(db, func(tx *sql.Tx) usecase.OwnershipRepositories {
+		return usecase.OwnershipRepositories{
+			Item:        repository.NewItemRepository(tx),
+			Ownership:   repository.NewTxOwnershipRepository(tx),
+			Transaction: repository.NewTransactionRepository(tx),
+			Request:     repository.NewRequestRepository(tx),
+		}
+	})
+
+	itemUC := usecase.NewItemUseCase(itemTxManager)
+	ownershipUC := usecase.NewOwnershipUseCase(ownershipRepo, ownershipTxManager)
+
+	h := handler.NewHandler(itemUC, ownershipUC)
 	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))

@@ -11,17 +11,15 @@ import (
 )
 
 type itemRepository struct {
-	db *sql.DB
+	q *sqlc.Queries
 }
 
-func NewItemRepository(db *sql.DB) domain.ItemRepository {
-	return &itemRepository{db: db}
+func NewItemRepository(db sqlc.DBTX) domain.ItemRepository {
+	return &itemRepository{q: sqlc.New(db)}
 }
 
 func (r *itemRepository) GetByID(ctx context.Context, id int) (*domain.Item, error) {
-	q := sqlc.New(r.db)
-
-	row, err := q.GetItemByID(ctx, int64(id))
+	row, err := r.q.GetItemByID(ctx, int64(id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -29,7 +27,7 @@ func (r *itemRepository) GetByID(ctx context.Context, id int) (*domain.Item, err
 		return nil, err
 	}
 
-	tags, err := q.ListItemTags(ctx, row.ID)
+	tags, err := r.q.ListItemTags(ctx, row.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,207 +36,158 @@ func (r *itemRepository) GetByID(ctx context.Context, id int) (*domain.Item, err
 }
 
 func (r *itemRepository) GetDetailByID(ctx context.Context, id int) (*domain.ItemDetail, error) {
-	var detail *domain.ItemDetail
-
-	err := withTx(ctx, r.db, &sql.TxOptions{ReadOnly: true}, func(q *sqlc.Queries) error {
-		row, err := q.GetItemByID(ctx, int64(id))
-		if err != nil {
-			return err
-		}
-
-		tags, err := q.ListItemTags(ctx, row.ID)
-		if err != nil {
-			return err
-		}
-
-		comments, err := q.ListItemComments(ctx, row.ID)
-		if err != nil {
-			return err
-		}
-
-		likes, err := q.ListItemLikes(ctx, row.ID)
-		if err != nil {
-			return err
-		}
-
-		ownerships, err := q.ListItemOwnerships(ctx, row.ID)
-		if err != nil {
-			return err
-		}
-
-		detail = toDomainItemDetail(row, tags, comments, likes, ownerships)
-		return nil
-	})
+	row, err := r.q.GetItemByID(ctx, int64(id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	return detail, nil
+	tags, err := r.q.ListItemTags(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	comments, err := r.q.ListItemComments(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	likes, err := r.q.ListItemLikes(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	ownerships, err := r.q.ListItemOwnerships(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return toDomainItemDetail(row, tags, comments, likes, ownerships), nil
 }
 
 func (r *itemRepository) Create(ctx context.Context, item domain.Item) (*domain.Item, error) {
-	var created *domain.Item
+	now := time.Now()
 
-	err := withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		now := time.Now()
-
-		result, err := q.CreateItem(ctx, sqlc.CreateItemParams{
-			Name:        item.Name,
-			Description: item.Description,
-			ImgUrl:      item.ImgUrl,
-			CreatedAt:   now,
-			UpdatedAt:   now,
-		})
-		if err != nil {
-			return err
-		}
-
-		id, err := result.LastInsertId()
-		if err != nil {
-			return err
-		}
-
-		if item.ISBN != nil && *item.ISBN != "" {
-			err = q.SetItemISBN(ctx, sqlc.SetItemISBNParams{
-				ItemID: id,
-				Isbn:   *item.ISBN,
-			})
-			if err != nil {
-				return err
-			}
-		}
-
-		for _, tag := range item.Tags {
-			err := q.CreateItemTag(ctx, sqlc.CreateItemTagParams{
-				ItemID: id,
-				Name:   tag,
-			})
-			if err != nil {
-				return err
-			}
-		}
-
-		row, err := q.GetItemByID(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		tags, err := q.ListItemTags(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		created = toDomainItem(row, tags)
-		return nil
+	result, err := r.q.CreateItem(ctx, sqlc.CreateItemParams{
+		Name:        item.Name,
+		Description: item.Description,
+		ImgUrl:      item.ImgUrl,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return created, nil
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	if item.ISBN != nil && *item.ISBN != "" {
+		err = r.q.SetItemISBN(ctx, sqlc.SetItemISBNParams{
+			ItemID: id,
+			Isbn:   *item.ISBN,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	for _, tag := range item.Tags {
+		err := r.q.CreateItemTag(ctx, sqlc.CreateItemTagParams{
+			ItemID: id,
+			Name:   tag,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return r.GetByID(ctx, int(id))
 }
 
 func (r *itemRepository) Update(ctx context.Context, item domain.Item) (*domain.Item, error) {
-	var updated *domain.Item
+	id, err := r.q.LockItem(ctx, int64(item.ID))
+	if err != nil {
+		return nil, err
+	}
 
-	err := withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		id, err := q.LockItem(ctx, int64(item.ID))
-		if err != nil {
-			return err
-		}
-
-		err = q.UpdateItem(ctx, sqlc.UpdateItemParams{
-			ID:          id,
-			Name:        item.Name,
-			Description: item.Description,
-			ImgUrl:      item.ImgUrl,
-			UpdatedAt:   time.Now(),
-		})
-		if err != nil {
-			return err
-		}
-
-		switch {
-		case item.ISBN != nil && *item.ISBN == "":
-			if err := q.DeleteItemISBN(ctx, id); err != nil {
-				return err
-			}
-		case item.ISBN != nil:
-			err = q.SetItemISBN(ctx, sqlc.SetItemISBNParams{
-				ItemID: id,
-				Isbn:   *item.ISBN,
-			})
-			if err != nil {
-				return err
-			}
-		}
-
-		if item.Tags != nil {
-			if err := q.DeleteItemTags(ctx, id); err != nil {
-				return err
-			}
-		}
-
-		for _, tag := range item.Tags {
-			err := q.CreateItemTag(ctx, sqlc.CreateItemTagParams{
-				ItemID: id,
-				Name:   tag,
-			})
-			if err != nil {
-				return err
-			}
-		}
-
-		row, err := q.GetItemByID(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		tags, err := q.ListItemTags(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		updated = toDomainItem(row, tags)
-		return nil
+	err = r.q.UpdateItem(ctx, sqlc.UpdateItemParams{
+		ID:          id,
+		Name:        item.Name,
+		Description: item.Description,
+		ImgUrl:      item.ImgUrl,
+		UpdatedAt:   time.Now(),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return updated, nil
+	switch {
+	case item.ISBN != nil && *item.ISBN == "":
+		if err := r.q.DeleteItemISBN(ctx, id); err != nil {
+			return nil, err
+		}
+	case item.ISBN != nil:
+		err = r.q.SetItemISBN(ctx, sqlc.SetItemISBNParams{
+			ItemID: id,
+			Isbn:   *item.ISBN,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if item.Tags != nil {
+		if err := r.q.DeleteItemTags(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+
+	for _, tag := range item.Tags {
+		err := r.q.CreateItemTag(ctx, sqlc.CreateItemTagParams{
+			ItemID: id,
+			Name:   tag,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return r.GetByID(ctx, int(id))
 }
 
 func (r *itemRepository) Delete(ctx context.Context, id int) error {
-	return withTx(ctx, r.db, nil, func(q *sqlc.Queries) error {
-		itemID, err := q.LockItem(ctx, int64(id))
-		if err != nil {
-			return err
-		}
+	itemID, err := r.q.LockItem(ctx, int64(id))
+	if err != nil {
+		return err
+	}
 
-		if _, err := q.LockItemOwnerships(ctx, itemID); err != nil {
-			return err
-		}
+	if _, err := r.q.LockItemOwnerships(ctx, itemID); err != nil {
+		return err
+	}
 
-		inUse, err := q.IsItemInUse(ctx, sqlc.IsItemInUseParams{ItemID: itemID})
-		if err != nil {
-			return err
-		}
+	inUse, err := r.q.IsItemInUse(ctx, sqlc.IsItemInUseParams{ItemID: itemID})
+	if err != nil {
+		return err
+	}
 
-		if inUse.Bool {
-			return domain.ErrOwnershipInUse
-		}
+	if inUse.Bool {
+		return domain.ErrOwnershipInUse
+	}
 
-		now := time.Now()
+	now := time.Now()
 
-		return q.DeleteItem(ctx, sqlc.DeleteItemParams{
-			ID: itemID,
-			DeletedAt: sql.NullTime{
-				Time:  now,
-				Valid: true,
-			},
-			UpdatedAt: now,
-		})
+	return r.q.DeleteItem(ctx, sqlc.DeleteItemParams{
+		ID: itemID,
+		DeletedAt: sql.NullTime{
+			Time:  now,
+			Valid: true,
+		},
+		UpdatedAt: now,
 	})
 }
 

@@ -108,3 +108,9 @@ type OwnershipRepository interface {
 	Save(ctx context.Context, ownership *Ownership) error
 	Delete(ctx context.Context, key OwnershipKey) error
 }
+
+type TxOwnershipRepository interface {
+	OwnershipRepository
+	// GetForUpdate はOwnershipRepositoryのGetに加えて，ownershipsをロックする
+	GetForUpdate(ctx context.Context, key OwnershipKey) (*Ownership, error)
+}

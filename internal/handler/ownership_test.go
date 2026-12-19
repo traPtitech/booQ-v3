@@ -30,7 +30,7 @@ func TestPostOwnership(t *testing.T) {
 		name       string
 		path       string
 		body       string
-		setup      func(*mock_domain.MockItemRepository, *mock_domain.MockOwnershipRepository)
+		setup      func(*mock_domain.MockItemRepository, *mock_domain.MockTxOwnershipRepository)
 		wantStatus int
 		wantBody   string
 	}{
@@ -45,7 +45,7 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 			setup: func(
 				items *mock_domain.MockItemRepository,
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 			) {
 				ownership := domain.Ownership{
 					Key:      key,
@@ -86,7 +86,7 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 			setup: func(
 				items *mock_domain.MockItemRepository,
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 			) {
 				ownership := domain.Ownership{
 					Key: domain.OwnershipKey{
@@ -130,7 +130,7 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 			setup: func(
 				items *mock_domain.MockItemRepository,
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 			) {
 				ownership := domain.Ownership{
 					Key:      key,
@@ -162,7 +162,7 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 			setup: func(
 				items *mock_domain.MockItemRepository,
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 			) {
 				items.EXPECT().
 					GetByID(gomock.Any(), 7).
@@ -181,7 +181,7 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 			setup: func(
 				items *mock_domain.MockItemRepository,
-				ownerships *mock_domain.MockOwnershipRepository,
+				ownerships *mock_domain.MockTxOwnershipRepository,
 			) {
 				items.EXPECT().
 					GetByID(gomock.Any(), 7).
@@ -277,18 +277,23 @@ func TestPostOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
+			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
 			items := mock_domain.NewMockItemRepository(ctrl)
-			ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
+			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			if tc.setup != nil {
+				manager.EXPECT().
+					WithinTx(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
+						return fn(usecase.OwnershipRepositories{Item: items, Ownership: ownerships})
+					})
+
 				tc.setup(items, ownerships)
 			}
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(items, ownerships, nil),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
@@ -553,12 +558,12 @@ func TestPatchOwnership(t *testing.T) {
 			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
-			manager := mock_domain.NewMockTxManager(ctrl)
+			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
 			if tc.setup != nil {
 				manager.EXPECT().
 					WithinTx(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
-						return fn(domain.TxRepositories{
+					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
+						return fn(usecase.OwnershipRepositories{
 							Ownership:   ownerships,
 							Request:     requests,
 							Transaction: transactions,
@@ -572,9 +577,7 @@ func TestPatchOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
@@ -749,12 +752,12 @@ func TestDeleteOwnership(t *testing.T) {
 			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
-			manager := mock_domain.NewMockTxManager(ctrl)
+			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
 			if tc.setup != nil {
 				manager.EXPECT().
 					WithinTx(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
-						return fn(domain.TxRepositories{
+					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
+						return fn(usecase.OwnershipRepositories{
 							Ownership:   ownerships,
 							Request:     requests,
 							Transaction: transactions,
@@ -768,9 +771,7 @@ func TestDeleteOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)

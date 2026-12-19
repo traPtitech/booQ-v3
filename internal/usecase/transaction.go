@@ -8,6 +8,12 @@ import (
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
 
+type LendingRepositories struct {
+	Ownership   domain.TxOwnershipRepository
+	Transaction domain.TransactionRepository
+	Request     domain.RequestRepository
+}
+
 type TransactionUseCase interface {
 	// Borrow は申請なしで貸し出す
 	Borrow(
@@ -44,13 +50,13 @@ type TransactionUseCase interface {
 }
 
 type transactionUseCase struct {
-	txManager       domain.TxManager
+	txManager       domain.TxManager[LendingRepositories]
 	requestRepo     domain.RequestRepository
 	transactionRepo domain.TransactionRepository
 }
 
 func NewTransactionUseCase(
-	txManager domain.TxManager,
+	txManager domain.TxManager[LendingRepositories],
 	requestRepo domain.RequestRepository,
 	transactionRepo domain.TransactionRepository,
 ) TransactionUseCase {
@@ -72,7 +78,7 @@ func (u *transactionUseCase) Borrow(
 ) (*domain.Transaction, error) {
 	var created *domain.Transaction
 
-	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	err := u.txManager.WithinTx(ctx, func(repos LendingRepositories) error {
 		ownership, err := repos.Ownership.GetForUpdate(ctx, key)
 		if err != nil {
 			return err
@@ -125,7 +131,7 @@ func (u *transactionUseCase) RequestBorrow(
 ) (*domain.TransactionRequest, error) {
 	var created *domain.TransactionRequest
 
-	err := u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	err := u.txManager.WithinTx(ctx, func(repos LendingRepositories) error {
 		ownership, err := repos.Ownership.GetForUpdate(ctx, key)
 		if err != nil {
 			return err
@@ -175,7 +181,7 @@ func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, i
 
 	var created *domain.Transaction
 
-	err = u.txManager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+	err = u.txManager.WithinTx(ctx, func(repos LendingRepositories) error {
 		ownership, err := repos.Ownership.GetForUpdate(ctx, request.OwnershipKey)
 		if err != nil {
 			return err

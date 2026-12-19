@@ -14,17 +14,27 @@ type ItemUseCase interface {
 }
 
 type itemUseCase struct {
-	itemRepo domain.ItemRepository
+	txManager domain.TxManager[domain.ItemRepository]
 }
 
-func NewItemUseCase(itemRepo domain.ItemRepository) ItemUseCase {
-	return &itemUseCase{itemRepo: itemRepo}
+func NewItemUseCase(txManager domain.TxManager[domain.ItemRepository]) ItemUseCase {
+	return &itemUseCase{txManager: txManager}
 }
 
 func (u *itemUseCase) CreateItem(ctx context.Context, item domain.Item) (*domain.Item, error) {
 	item.Tags = uniqueTags(item.Tags)
 
-	return u.itemRepo.Create(ctx, item)
+	var created *domain.Item
+	err := u.txManager.WithinTx(ctx, func(items domain.ItemRepository) error {
+		var err error
+		created, err = items.Create(ctx, item)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return created, nil
 }
 
 func (u *itemUseCase) GetItemDetailByID(ctx context.Context, id int) (*domain.ItemDetail, error) {
@@ -32,7 +42,17 @@ func (u *itemUseCase) GetItemDetailByID(ctx context.Context, id int) (*domain.It
 		return nil, domain.ErrInvalidItemID
 	}
 
-	return u.itemRepo.GetDetailByID(ctx, id)
+	var detail *domain.ItemDetail
+	err := u.txManager.WithinReadOnlyTx(ctx, func(items domain.ItemRepository) error {
+		var err error
+		detail, err = items.GetDetailByID(ctx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return detail, nil
 }
 
 func (u *itemUseCase) UpdateItem(ctx context.Context, item domain.Item) (*domain.Item, error) {
@@ -42,7 +62,17 @@ func (u *itemUseCase) UpdateItem(ctx context.Context, item domain.Item) (*domain
 
 	item.Tags = uniqueTags(item.Tags)
 
-	return u.itemRepo.Update(ctx, item)
+	var updated *domain.Item
+	err := u.txManager.WithinTx(ctx, func(items domain.ItemRepository) error {
+		var err error
+		updated, err = items.Update(ctx, item)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return updated, nil
 }
 
 func (u *itemUseCase) DeleteItem(ctx context.Context, id int) error {
@@ -50,7 +80,9 @@ func (u *itemUseCase) DeleteItem(ctx context.Context, id int) error {
 		return domain.ErrInvalidItemID
 	}
 
-	return u.itemRepo.Delete(ctx, id)
+	return u.txManager.WithinTx(ctx, func(items domain.ItemRepository) error {
+		return items.Delete(ctx, id)
+	})
 }
 
 func uniqueTags(tags []string) []string {
