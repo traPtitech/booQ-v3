@@ -12,8 +12,11 @@ type handler struct {
 	ownershipUseCase usecase.OwnershipUseCase
 }
 
-func NewHandler(itemUseCase usecase.ItemUseCase /*, ownershipUseCase usecase.OwnershipUseCase*/) openapi.ServerInterface {
-	return &handler{itemUseCase: itemUseCase}
+func NewHandler(itemUseCase usecase.ItemUseCase, ownershipUseCase usecase.OwnershipUseCase) openapi.ServerInterface {
+	return &handler{
+		itemUseCase:      itemUseCase,
+		ownershipUseCase: ownershipUseCase,
+	}
 }
 
 func (h handler) PostFile(ctx echo.Context) error {

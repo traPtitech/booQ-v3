@@ -62,11 +62,13 @@ func main() {
 	e.Use(echomiddleware.Recover())
 	e.Use(middleware.AuthMiddleware)
 
-	itemRepo := repository.NewItemRepository(db)
+	ownershipRepo := repository.NewOwnershipRepository(db)
+	txManager := repository.NewTxManager(db)
 
-	itemUC := usecase.NewItemUseCase(itemRepo)
+	itemUC := usecase.NewItemUseCase(txManager)
+	ownershipUC := usecase.NewOwnershipUseCase(ownershipRepo, txManager)
 
-	h := handler.NewHandler(itemUC)
+	h := handler.NewHandler(itemUC, ownershipUC)
 	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))

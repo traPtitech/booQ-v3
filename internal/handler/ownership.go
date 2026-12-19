@@ -10,10 +10,6 @@ import (
 )
 
 func (h handler) PostOwnership(ctx echo.Context, itemID int) error {
-	if h.ownershipUseCase == nil {
-		return echo.ErrNotImplemented
-	}
-
 	var req openapi.PostOwnershipJSONRequestBody
 	if err := ctx.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "リクエストボディが不正です")
@@ -35,10 +31,6 @@ func (h handler) PostOwnership(ctx echo.Context, itemID int) error {
 }
 
 func (h handler) PatchOwnership(ctx echo.Context, itemID int, params openapi.PatchOwnershipParams) error {
-	if h.ownershipUseCase == nil {
-		return echo.ErrNotImplemented
-	}
-
 	key, err := toDomainOwnershipKey(itemID, params.OwnerKind, params.OwnerId)
 	if err != nil {
 		return err
@@ -63,10 +55,6 @@ func (h handler) PatchOwnership(ctx echo.Context, itemID int, params openapi.Pat
 }
 
 func (h handler) DeleteOwnership(ctx echo.Context, itemID int, params openapi.DeleteOwnershipParams) error {
-	if h.ownershipUseCase == nil {
-		return echo.ErrNotImplemented
-	}
-
 	key, err := toDomainOwnershipKey(itemID, params.OwnerKind, params.OwnerId)
 	if err != nil {
 		return err

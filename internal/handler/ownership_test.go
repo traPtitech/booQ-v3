@@ -286,9 +286,7 @@ func TestPostOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(items, ownerships, nil),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(items, ownerships, nil))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
@@ -572,9 +570,7 @@ func TestPatchOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, nil, manager))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
@@ -768,9 +764,7 @@ func TestDeleteOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := &handler{
-				ownershipUseCase: usecase.NewOwnershipUseCase(nil, nil, manager),
-			}
+			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, nil, manager))
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
