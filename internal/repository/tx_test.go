@@ -52,7 +52,10 @@ func TestTxManagerWithinTx(t *testing.T) {
 			now := time.Now()
 			request, err := domain.NewTransactionRequest(key, "bob", 1, "読書", now.Add(time.Hour), true, now)
 			require.NoError(t, err)
-			_, err = requests.Create(ctx, &request)
+			err = manager.WithinTx(ctx, func(repos domain.TxRepositories) error {
+				_, err := repos.Request.Create(ctx, &request)
+				return err
+			})
 			require.NoError(t, err)
 
 			approved, loan, err := request.Approve("alice", "承認", now)
@@ -94,6 +97,41 @@ func TestTxManagerWithinTx(t *testing.T) {
 }
 
 // 貸出-貸出競合のテスト
+func TestTxManagerWithinReadOnlyTx(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	db := setupTestDB(t)
+	manager := NewTxManager(db)
+
+	_, err := db.ExecContext(ctx, `
+        INSERT INTO items (id, name, description, img_url, created_at, updated_at)
+        VALUES (1, '本', '', '', NOW(), NOW())`)
+	require.NoError(t, err)
+
+	var before, after *domain.ItemDetail
+	err = manager.WithinReadOnlyTx(ctx, func(repos domain.ReadOnlyRepositories) error {
+		var err error
+		before, err = repos.Item.GetDetailByID(ctx, 1)
+		if err != nil {
+			return err
+		}
+
+		// 別の接続でタグを追加しても、同じトランザクション内では追加前の状態が見える。
+		if _, err := db.ExecContext(ctx, "INSERT INTO tags (item_id, name) VALUES (1, '新着')"); err != nil {
+			return err
+		}
+
+		after, err = repos.Item.GetDetailByID(ctx, 1)
+		return err
+	})
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+
+	current, err := usecase.NewItemUseCase(manager).GetItemDetailByID(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"新着"}, current.Item.Tags)
+}
+
 func TestConcurrentBorrow(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -305,11 +343,11 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 				OwnerID:   "alice",
 			}
 			manager := NewTxManager(db)
-			items := NewItemRepository(db)
+			items := usecase.NewItemUseCase(manager)
 			owners := NewOwnershipRepository(db)
 			loans := NewTransactionRepository(db)
 			requests := NewRequestRepository(db)
-			ownershipUC := usecase.NewOwnershipUseCase(items, owners, manager)
+			ownershipUC := usecase.NewOwnershipUseCase(owners, manager)
 			lending := usecase.NewTransactionUseCase(manager, requests, loans)
 			due := time.Now().Add(time.Hour)
 
@@ -332,7 +370,7 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 			go func() {
 				<-start
 				if tc.deleteItem {
-					change <- items.Delete(ctx, key.ItemID)
+					change <- items.DeleteItem(ctx, key.ItemID)
 					return
 				}
 				_, err := ownershipUC.UpdateOwnership(ctx, key, next)
