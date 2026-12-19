@@ -15,7 +15,7 @@ type requestRepository struct {
 	q *sqlc.Queries
 }
 
-func NewRequestRepository(db *sql.DB) domain.RequestRepository {
+func NewRequestRepository(db sqlc.DBTX) domain.RequestRepository {
 	return &requestRepository{q: sqlc.New(db)}
 }
 
