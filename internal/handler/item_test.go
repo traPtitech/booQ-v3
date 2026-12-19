@@ -97,6 +97,7 @@ func TestPostItem(t *testing.T) {
 			name:       "failure: invalid tags type",
 			body:       `{"name": "本", "description": "", "imgUrl": "", "tags": 42}`,
 			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"message": "リクエストボディが不正です"}`,
 		},
 	}
 
@@ -283,6 +284,7 @@ func TestGetItemDetail(t *testing.T) {
 			name:       "failure: zero ID",
 			path:       "/items/0",
 			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"message": "不正なitemIDです"}`,
 		},
 		{
 			name: "failure: deleted item",
@@ -427,6 +429,7 @@ func TestPatchItem(t *testing.T) {
 			path:       "/items/1",
 			body:       `{`,
 			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"message": "リクエストボディが不正です"}`,
 		},
 		{
 			name: "failure: item not found",
@@ -481,6 +484,7 @@ func TestDeleteItem(t *testing.T) {
 		path       string
 		setup      func(*mock_domain.MockItemRepository)
 		wantStatus int
+		wantBody   string
 	}{
 		{
 			name: "success: delete unused item",
@@ -501,6 +505,7 @@ func TestDeleteItem(t *testing.T) {
 					Return(domain.ErrOwnershipInUse)
 			},
 			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"message": "貸出中または申請中の物品は削除できません"}`,
 		},
 		{
 			name: "failure: item not found",
@@ -533,7 +538,9 @@ func TestDeleteItem(t *testing.T) {
 			e.ServeHTTP(rec, req)
 
 			require.Equal(t, tc.wantStatus, rec.Code)
-			if tc.wantStatus == http.StatusOK {
+			if tc.wantBody != "" {
+				assert.JSONEq(t, tc.wantBody, rec.Body.String())
+			} else if tc.wantStatus == http.StatusOK {
 				assert.Empty(t, rec.Body.String())
 			}
 		})

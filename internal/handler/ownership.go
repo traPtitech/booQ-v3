@@ -16,14 +16,14 @@ func (h handler) PostOwnership(ctx echo.Context, itemID int) error {
 
 	var req openapi.PostOwnershipJSONRequestBody
 	if err := ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, "リクエストボディが不正です")
 	}
 
 	ownership, err := toDomainOwnership(domain.OwnershipKey{
 		ItemID: itemID,
 	}, req)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return err
 	}
 
 	created, err := h.ownershipUseCase.CreateOwnership(ctx.Request().Context(), ownership)
@@ -41,17 +41,17 @@ func (h handler) PatchOwnership(ctx echo.Context, itemID int, params openapi.Pat
 
 	key, err := toDomainOwnershipKey(itemID, params.OwnerKind, params.OwnerId)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return err
 	}
 
 	var req openapi.PatchOwnershipJSONRequestBody
 	if err := ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, "リクエストボディが不正です")
 	}
 
 	ownership, err := toDomainOwnership(key, req)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return err
 	}
 
 	updated, err := h.ownershipUseCase.UpdateOwnership(ctx.Request().Context(), key, ownership)
@@ -69,7 +69,7 @@ func (h handler) DeleteOwnership(ctx echo.Context, itemID int, params openapi.De
 
 	key, err := toDomainOwnershipKey(itemID, params.OwnerKind, params.OwnerId)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return err
 	}
 
 	if err := h.ownershipUseCase.DeleteOwnership(ctx.Request().Context(), key); err != nil {
@@ -83,13 +83,18 @@ func ownershipError(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return echo.NewHTTPError(http.StatusNotFound).SetInternal(err)
-	case errors.Is(err, domain.ErrInvalidItemID),
-		errors.Is(err, domain.ErrInvalidQuantity),
-		errors.Is(err, domain.ErrInsufficientQuantity),
-		errors.Is(err, domain.ErrOwnerChangeNotAllowed),
-		errors.Is(err, domain.ErrOwnershipInUse),
-		errors.Is(err, domain.ErrOwnershipAlreadyExists):
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+	case errors.Is(err, domain.ErrInvalidItemID):
+		return echo.NewHTTPError(http.StatusBadRequest, "不正なitemIDです").SetInternal(err)
+	case errors.Is(err, domain.ErrInvalidQuantity):
+		return echo.NewHTTPError(http.StatusBadRequest, "正しい数量を設定してください").SetInternal(err)
+	case errors.Is(err, domain.ErrInsufficientQuantity):
+		return echo.NewHTTPError(http.StatusBadRequest, "貸出中の数量より少なく設定することはできません").SetInternal(err)
+	case errors.Is(err, domain.ErrOwnerChangeNotAllowed):
+		return echo.NewHTTPError(http.StatusBadRequest, "所有者は変更できません").SetInternal(err)
+	case errors.Is(err, domain.ErrOwnershipInUse):
+		return echo.NewHTTPError(http.StatusBadRequest, "貸出中または申請中のため、この操作はできません").SetInternal(err)
+	case errors.Is(err, domain.ErrOwnershipAlreadyExists):
+		return echo.NewHTTPError(http.StatusBadRequest, "この物品にはすでに同じ所有者が登録されています").SetInternal(err)
 	default:
 		return echo.NewHTTPError(http.StatusInternalServerError).SetInternal(err)
 	}
@@ -97,15 +102,15 @@ func ownershipError(err error) error {
 
 func toDomainOwnershipKey(itemID int, ownerKind, ownerID string) (domain.OwnershipKey, error) {
 	if itemID <= 0 {
-		return domain.OwnershipKey{}, domain.ErrInvalidItemID
+		return domain.OwnershipKey{}, echo.NewHTTPError(http.StatusBadRequest, "不正なitemIDです")
 	}
 	if ownerID == "" {
-		return domain.OwnershipKey{}, errors.New("ownerId is required")
+		return domain.OwnershipKey{}, echo.NewHTTPError(http.StatusBadRequest, "ownerIdは必須です")
 	}
 
 	kind, err := domain.ParseOwnerKind(ownerKind)
 	if err != nil {
-		return domain.OwnershipKey{}, err
+		return domain.OwnershipKey{}, echo.NewHTTPError(http.StatusBadRequest, "不正なownerKindです").SetInternal(err)
 	}
 
 	return domain.OwnershipKey{
@@ -117,13 +122,13 @@ func toDomainOwnershipKey(itemID int, ownerKind, ownerID string) (domain.Ownersh
 
 func toDomainOwnership(key domain.OwnershipKey, req openapi.Ownership) (domain.Ownership, error) {
 	if req.ItemId != nil && *req.ItemId != key.ItemID {
-		return domain.Ownership{}, domain.ErrInvalidItemID
+		return domain.Ownership{}, echo.NewHTTPError(http.StatusBadRequest, "itemIdが違います")
 	}
 	if req.Quantity == nil {
-		return domain.Ownership{}, domain.ErrInvalidQuantity
+		return domain.Ownership{}, echo.NewHTTPError(http.StatusBadRequest, "quantityは必須です")
 	}
 	if req.Policy == nil {
-		return domain.Ownership{}, domain.ErrInvalidPolicy
+		return domain.Ownership{}, echo.NewHTTPError(http.StatusBadRequest, "policyは必須です")
 	}
 
 	ownerKind := string(key.OwnerKind)
@@ -142,7 +147,7 @@ func toDomainOwnership(key domain.OwnershipKey, req openapi.Ownership) (domain.O
 
 	policy, err := domain.ParseLendingPolicy(string(*req.Policy))
 	if err != nil {
-		return domain.Ownership{}, err
+		return domain.Ownership{}, echo.NewHTTPError(http.StatusBadRequest, "不正なpolicyです").SetInternal(err)
 	}
 
 	ownership := domain.Ownership{
