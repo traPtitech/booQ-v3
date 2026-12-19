@@ -43,33 +43,33 @@ func (m *MockRequestRepository) EXPECT() *MockRequestRepositoryMockRecorder {
 }
 
 // Create mocks base method.
-func (m *MockRequestRepository) Create(request *domain.TransactionRequest) (*domain.TransactionRequest, error) {
+func (m *MockRequestRepository) Create(ctx context.Context, request *domain.TransactionRequest) (*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", request)
+	ret := m.ctrl.Call(m, "Create", ctx, request)
 	ret0, _ := ret[0].(*domain.TransactionRequest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockRequestRepositoryMockRecorder) Create(request any) *gomock.Call {
+func (mr *MockRequestRepositoryMockRecorder) Create(ctx, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockRequestRepository)(nil).Create), request)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockRequestRepository)(nil).Create), ctx, request)
 }
 
 // GetByID mocks base method.
-func (m *MockRequestRepository) GetByID(id uuid.UUID) (*domain.TransactionRequest, error) {
+func (m *MockRequestRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetByID", id)
+	ret := m.ctrl.Call(m, "GetByID", ctx, id)
 	ret0, _ := ret[0].(*domain.TransactionRequest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetByID indicates an expected call of GetByID.
-func (mr *MockRequestRepositoryMockRecorder) GetByID(id any) *gomock.Call {
+func (mr *MockRequestRepositoryMockRecorder) GetByID(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockRequestRepository)(nil).GetByID), id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockRequestRepository)(nil).GetByID), ctx, id)
 }
 
 // HasPending mocks base method.
@@ -87,46 +87,31 @@ func (mr *MockRequestRepositoryMockRecorder) HasPending(ctx, key any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPending", reflect.TypeOf((*MockRequestRepository)(nil).HasPending), ctx, key)
 }
 
-// ListByOwnership mocks base method.
-func (m *MockRequestRepository) ListByOwnership(key domain.OwnershipKey) ([]*domain.TransactionRequest, error) {
+// List mocks base method.
+func (m *MockRequestRepository) List(ctx context.Context, query domain.TransactionRequestQuery) ([]*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListByOwnership", key)
+	ret := m.ctrl.Call(m, "List", ctx, query)
 	ret0, _ := ret[0].([]*domain.TransactionRequest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListByOwnership indicates an expected call of ListByOwnership.
-func (mr *MockRequestRepositoryMockRecorder) ListByOwnership(key any) *gomock.Call {
+// List indicates an expected call of List.
+func (mr *MockRequestRepositoryMockRecorder) List(ctx, query any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByOwnership", reflect.TypeOf((*MockRequestRepository)(nil).ListByOwnership), key)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockRequestRepository)(nil).List), ctx, query)
 }
 
 // Save mocks base method.
-func (m *MockRequestRepository) Save(request *domain.TransactionRequest) error {
+func (m *MockRequestRepository) Save(ctx context.Context, request *domain.TransactionRequest) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Save", request)
+	ret := m.ctrl.Call(m, "Save", ctx, request)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Save indicates an expected call of Save.
-func (mr *MockRequestRepositoryMockRecorder) Save(request any) *gomock.Call {
+func (mr *MockRequestRepositoryMockRecorder) Save(ctx, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockRequestRepository)(nil).Save), request)
-}
-
-// SaveApproval mocks base method.
-func (m *MockRequestRepository) SaveApproval(request *domain.TransactionRequest, transaction *domain.Transaction) (*domain.Transaction, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SaveApproval", request, transaction)
-	ret0, _ := ret[0].(*domain.Transaction)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SaveApproval indicates an expected call of SaveApproval.
-func (mr *MockRequestRepositoryMockRecorder) SaveApproval(request, transaction any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveApproval", reflect.TypeOf((*MockRequestRepository)(nil).SaveApproval), request, transaction)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockRequestRepository)(nil).Save), ctx, request)
 }

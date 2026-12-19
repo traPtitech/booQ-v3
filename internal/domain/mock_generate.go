@@ -4,3 +4,4 @@ package domain
 //go:generate go tool mockgen -destination=./mock/mock_ownership_repository.go -package=mock_domain . OwnershipRepository
 //go:generate go tool mockgen -destination=./mock/mock_transaction_repository.go -package=mock_domain . TransactionRepository
 //go:generate go tool mockgen -destination=./mock/mock_request_repository.go -package=mock_domain . RequestRepository
+//go:generate go tool mockgen -destination=./mock/mock_tx.go -package=mock_domain . TxManager,TxOwnershipRepository

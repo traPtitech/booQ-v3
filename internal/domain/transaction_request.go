@@ -125,11 +125,20 @@ func (r TransactionRequest) Cancel(actor string, now time.Time) (TransactionRequ
 	return r, nil
 }
 
+type TransactionRequestQuery struct {
+	ItemID     *int
+	OwnerKind  *OwnerKind
+	OwnerID    *string
+	BorrowerID *string
+	Status     *RequestStatus
+}
+
 type RequestRepository interface {
-	GetByID(id uuid.UUID) (*TransactionRequest, error)
-	ListByOwnership(key OwnershipKey) ([]*TransactionRequest, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*TransactionRequest, error)
+	List(ctx context.Context, query TransactionRequestQuery) ([]*TransactionRequest, error)
 	HasPending(ctx context.Context, key OwnershipKey) (bool, error)
-	Create(request *TransactionRequest) (*TransactionRequest, error)
-	Save(request *TransactionRequest) error
-	SaveApproval(request *TransactionRequest, transaction *Transaction) (*Transaction, error)
+	Create(ctx context.Context, request *TransactionRequest) (*TransactionRequest, error)
+
+	// Save は pending の申請のみ更新し、それ以外だったらErrInvalidStateを返す
+	Save(ctx context.Context, request *TransactionRequest) error
 }

@@ -90,9 +90,9 @@ func (t Transaction) Return(message string, now time.Time) (Transaction, error) 
 }
 
 type TransactionRepository interface {
-	GetByID(id uuid.UUID) (*Transaction, error)
-	ListByOwnership(key OwnershipKey) ([]*Transaction, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*Transaction, error)
+	List(ctx context.Context, itemID *int) ([]*Transaction, error)
 	SumBorrowedQuantity(ctx context.Context, key OwnershipKey) (int, error)
-	Create(transaction *Transaction) (*Transaction, error)
-	Save(transaction *Transaction) error
+	Create(ctx context.Context, transaction *Transaction) (*Transaction, error)
+	Save(ctx context.Context, transaction *Transaction) error
 }

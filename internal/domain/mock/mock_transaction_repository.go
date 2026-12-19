@@ -43,62 +43,62 @@ func (m *MockTransactionRepository) EXPECT() *MockTransactionRepositoryMockRecor
 }
 
 // Create mocks base method.
-func (m *MockTransactionRepository) Create(transaction *domain.Transaction) (*domain.Transaction, error) {
+func (m *MockTransactionRepository) Create(ctx context.Context, transaction *domain.Transaction) (*domain.Transaction, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", transaction)
+	ret := m.ctrl.Call(m, "Create", ctx, transaction)
 	ret0, _ := ret[0].(*domain.Transaction)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockTransactionRepositoryMockRecorder) Create(transaction any) *gomock.Call {
+func (mr *MockTransactionRepositoryMockRecorder) Create(ctx, transaction any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockTransactionRepository)(nil).Create), transaction)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockTransactionRepository)(nil).Create), ctx, transaction)
 }
 
 // GetByID mocks base method.
-func (m *MockTransactionRepository) GetByID(id uuid.UUID) (*domain.Transaction, error) {
+func (m *MockTransactionRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Transaction, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetByID", id)
+	ret := m.ctrl.Call(m, "GetByID", ctx, id)
 	ret0, _ := ret[0].(*domain.Transaction)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetByID indicates an expected call of GetByID.
-func (mr *MockTransactionRepositoryMockRecorder) GetByID(id any) *gomock.Call {
+func (mr *MockTransactionRepositoryMockRecorder) GetByID(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockTransactionRepository)(nil).GetByID), id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockTransactionRepository)(nil).GetByID), ctx, id)
 }
 
-// ListByOwnership mocks base method.
-func (m *MockTransactionRepository) ListByOwnership(key domain.OwnershipKey) ([]*domain.Transaction, error) {
+// List mocks base method.
+func (m *MockTransactionRepository) List(ctx context.Context, itemID *int) ([]*domain.Transaction, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListByOwnership", key)
+	ret := m.ctrl.Call(m, "List", ctx, itemID)
 	ret0, _ := ret[0].([]*domain.Transaction)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListByOwnership indicates an expected call of ListByOwnership.
-func (mr *MockTransactionRepositoryMockRecorder) ListByOwnership(key any) *gomock.Call {
+// List indicates an expected call of List.
+func (mr *MockTransactionRepositoryMockRecorder) List(ctx, itemID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByOwnership", reflect.TypeOf((*MockTransactionRepository)(nil).ListByOwnership), key)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockTransactionRepository)(nil).List), ctx, itemID)
 }
 
 // Save mocks base method.
-func (m *MockTransactionRepository) Save(transaction *domain.Transaction) error {
+func (m *MockTransactionRepository) Save(ctx context.Context, transaction *domain.Transaction) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Save", transaction)
+	ret := m.ctrl.Call(m, "Save", ctx, transaction)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Save indicates an expected call of Save.
-func (mr *MockTransactionRepositoryMockRecorder) Save(transaction any) *gomock.Call {
+func (mr *MockTransactionRepositoryMockRecorder) Save(ctx, transaction any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockTransactionRepository)(nil).Save), transaction)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockTransactionRepository)(nil).Save), ctx, transaction)
 }
 
 // SumBorrowedQuantity mocks base method.
