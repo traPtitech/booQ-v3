@@ -143,12 +143,7 @@ func (u *transactionUseCase) RequestBorrow(
 	return u.requestRepo.Create(ctx, &request)
 }
 
-func (u *transactionUseCase) ApproveRequest(
-	ctx context.Context,
-	actor string,
-	id uuid.UUID,
-	message string,
-) (*domain.Transaction, error) {
+func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.Transaction, error) {
 	request, err := u.requestRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -184,12 +179,7 @@ func (u *transactionUseCase) ApproveRequest(
 	return u.requestRepo.SaveApproval(ctx, &approved, &transaction)
 }
 
-func (u *transactionUseCase) RejectRequest(
-	ctx context.Context,
-	actor string,
-	id uuid.UUID,
-	message string,
-) (*domain.TransactionRequest, error) {
+func (u *transactionUseCase) RejectRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.TransactionRequest, error) {
 	request, err := u.requestRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
