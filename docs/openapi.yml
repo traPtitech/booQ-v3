@@ -852,6 +852,7 @@ components:
             - "pending"
             - "approved"
             - "rejected"
+            - "cancelled"
           example: "pending"
         borrowInClubRoom:
           type: "boolean"
@@ -924,6 +925,10 @@ components:
           type: "string"
           format: "date-time"
           example: "2019-07-28T22:00:00Z"
+        borrowInClubRoom:
+          type: "boolean"
+          default: false
+          example: true
     file:
       type: "object"
       properties:
