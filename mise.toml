@@ -23,3 +23,7 @@ run = "go fmt ./..."
 [tasks.lint]
 description = "Run Lint"
 run = ["go vet ./...", "golangci-lint run"]
+
+[tasks.build]
+description = "Build"
+run = ["go build -o main ./cmd/main.go"]
