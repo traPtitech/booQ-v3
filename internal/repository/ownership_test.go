@@ -3,7 +3,6 @@ package repository
 import (
 	"testing"
 
-	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/booQ-v3/internal/domain"
@@ -179,10 +178,9 @@ func TestOwnershipRepositoryListByItemID(t *testing.T) {
 
 func TestOwnershipRepositoryCreate(t *testing.T) {
 	tests := []struct {
-		name      string
-		input     domain.Ownership
-		duplicate bool
-		wantErr   error
+		name    string
+		input   domain.Ownership
+		wantErr error
 	}{
 		{
 			name: "success: create user ownership",
@@ -220,7 +218,7 @@ func TestOwnershipRepositoryCreate(t *testing.T) {
 				Quantity: 4,
 				Policy:   domain.Disable,
 			},
-			duplicate: true,
+			wantErr: domain.ErrOwnershipAlreadyExists,
 		},
 		{
 			name: "failure: missing item",
@@ -280,19 +278,12 @@ func TestOwnershipRepositoryCreate(t *testing.T) {
 
 			got, err := repo.Create(t.Context(), &tc.input)
 
-			if tc.duplicate {
-				var dbErr *mysql.MySQLError
-				require.ErrorAs(t, err, &dbErr)
-				assert.Equal(t, uint16(1062), dbErr.Number)
-				assert.Nil(t, got)
-
+			require.ErrorIs(t, err, tc.wantErr)
+			if tc.wantErr == domain.ErrOwnershipAlreadyExists {
 				existing, err := repo.Get(t.Context(), tc.input.Key)
 				require.NoError(t, err)
 				assert.Equal(t, 1, existing.Quantity)
-				return
 			}
-
-			require.ErrorIs(t, err, tc.wantErr)
 			if tc.wantErr != nil {
 				assert.Nil(t, got)
 				return

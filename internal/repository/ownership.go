@@ -70,6 +70,9 @@ func (r *ownershipRepository) Create(ctx context.Context, ownership *domain.Owne
 			Policy:    sqlc.OwnershipsPolicy(ownership.Policy),
 			Memo:      ownership.Memo,
 		})
+		if errors.Is(err, errDuplicateEntry) {
+			return domain.ErrOwnershipAlreadyExists
+		}
 		if err != nil {
 			return err
 		}

@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/booQ-v3/internal/domain"
@@ -151,9 +150,7 @@ func TestItemRepositoryCreate(t *testing.T) {
 				ISBN: new("9784041026403"),
 				Tags: []string{"Go", "Go"},
 			},
-			wantErr: &mysql.MySQLError{
-				Number: 1062,
-			},
+			wantErr: errDuplicateEntry,
 		},
 	}
 
@@ -258,14 +255,12 @@ func TestItemRepositoryUpdate(t *testing.T) {
 			wantErr: domain.ErrNotFound,
 		},
 		{
-			name: "failure: duplicate tag rolls back all changes",
-			seed: &book,
-			id:   1,
-			isbn: new("9780134190440"),
-			tags: []string{"新刊", "新刊"},
-			wantErr: &mysql.MySQLError{
-				Number: 1062,
-			},
+			name:    "failure: duplicate tag rolls back all changes",
+			seed:    &book,
+			id:      1,
+			isbn:    new("9780134190440"),
+			tags:    []string{"新刊", "新刊"},
+			wantErr: errDuplicateEntry,
 		},
 	}
 
