@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type TransactionStatus string
 
@@ -27,7 +30,7 @@ type Transaction struct {
 type TransactionRepository interface {
 	GetByID(id int) (*Transaction, error)
 	ListByOwnership(key OwnershipKey) ([]*Transaction, error)
-	SumBorrowedQuantity(key OwnershipKey) (int, error)
+	SumBorrowedQuantity(ctx context.Context, key OwnershipKey) (int, error)
 	Create(transaction *Transaction) (*Transaction, error)
 	Save(transaction *Transaction) error
 }

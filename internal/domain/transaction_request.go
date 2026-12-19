@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type RequestStatus string
 
@@ -33,7 +36,7 @@ type TransactionRequest struct {
 type RequestRepository interface {
 	GetByID(id int) (*TransactionRequest, error)
 	ListByOwnership(key OwnershipKey) ([]*TransactionRequest, error)
-	HasPending(key OwnershipKey) (bool, error)
+	HasPending(ctx context.Context, key OwnershipKey) (bool, error)
 	Create(request *TransactionRequest) (*TransactionRequest, error)
 	Save(request *TransactionRequest) error
 	SaveApproval(request *TransactionRequest, transaction *Transaction) (*Transaction, error)

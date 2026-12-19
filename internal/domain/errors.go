@@ -3,12 +3,13 @@ package domain
 import "errors"
 
 var (
-	ErrNotFound             = errors.New("not found")
-	ErrInvalidItemID        = errors.New("invalid item ID")
-	ErrOwnershipInUse       = errors.New("ownership has active loans or requests")
-	ErrInvalidQuantity      = errors.New("invalid quantity")
-	ErrLendingDisabled      = errors.New("lending disabled")
-	ErrInvalidOwnerKind     = errors.New("invalid owner kind")
-	ErrInvalidPolicy        = errors.New("invalid policy")
-	ErrInsufficientQuantity = errors.New("insufficient quantity")
+	ErrNotFound              = errors.New("not found")
+	ErrInvalidItemID         = errors.New("invalid item ID")
+	ErrOwnerChangeNotAllowed = errors.New("ownership transfer is not supported")
+	ErrOwnershipInUse        = errors.New("ownership has active loans or requests")
+	ErrInvalidQuantity       = errors.New("invalid quantity")
+	ErrLendingDisabled       = errors.New("lending disabled")
+	ErrInvalidOwnerKind      = errors.New("invalid owner kind")
+	ErrInvalidPolicy         = errors.New("invalid policy")
+	ErrInsufficientQuantity  = errors.New("insufficient quantity")
 )
