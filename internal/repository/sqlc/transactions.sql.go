@@ -8,7 +8,80 @@ package sqlc
 import (
 	"context"
 	"database/sql"
+	"time"
 )
+
+const createTransaction = `-- name: CreateTransaction :execrows
+INSERT INTO transactions (
+    id, item_id, owner_kind, owner_id, borrower_id, quantity, purpose,
+    due_at, borrow_in_club_room, request_id, status, checked_out_at, return_message
+)
+SELECT ?, o.item_id, o.owner_kind, o.owner_id, ?,
+       ?, ?, ?, ?,
+       ?, 'borrowed', ?, ''
+FROM ownerships o JOIN items i ON i.id = o.item_id
+WHERE o.item_id = ? AND o.owner_kind = ? AND o.owner_id = ? AND i.deleted_at IS NULL
+`
+
+type CreateTransactionParams struct {
+	ID               string
+	BorrowerID       string
+	Quantity         int32
+	Purpose          string
+	DueAt            time.Time
+	BorrowInClubRoom bool
+	RequestID        sql.NullString
+	CheckedOutAt     time.Time
+	ItemID           int64
+	OwnerKind        OwnershipsOwnerKind
+	OwnerID          string
+}
+
+func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, createTransaction,
+		arg.ID,
+		arg.BorrowerID,
+		arg.Quantity,
+		arg.Purpose,
+		arg.DueAt,
+		arg.BorrowInClubRoom,
+		arg.RequestID,
+		arg.CheckedOutAt,
+		arg.ItemID,
+		arg.OwnerKind,
+		arg.OwnerID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getTransaction = `-- name: GetTransaction :one
+SELECT id, item_id, owner_kind, owner_id, borrower_id, quantity, purpose, due_at, borrow_in_club_room, request_id, status, checked_out_at, returned_at, return_message FROM transactions WHERE id = ?
+`
+
+func (q *Queries) GetTransaction(ctx context.Context, id string) (Transaction, error) {
+	row := q.db.QueryRowContext(ctx, getTransaction, id)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.OwnerKind,
+		&i.OwnerID,
+		&i.BorrowerID,
+		&i.Quantity,
+		&i.Purpose,
+		&i.DueAt,
+		&i.BorrowInClubRoom,
+		&i.RequestID,
+		&i.Status,
+		&i.CheckedOutAt,
+		&i.ReturnedAt,
+		&i.ReturnMessage,
+	)
+	return i, err
+}
 
 const isItemInUse = `-- name: IsItemInUse :one
 SELECT EXISTS (
@@ -54,4 +127,92 @@ func (q *Queries) IsOwnershipInUse(ctx context.Context, arg IsOwnershipInUsePara
 	var in_use sql.NullBool
 	err := row.Scan(&in_use)
 	return in_use, err
+}
+
+const listTransactions = `-- name: ListTransactions :many
+SELECT id, item_id, owner_kind, owner_id, borrower_id, quantity, purpose, due_at, borrow_in_club_room, request_id, status, checked_out_at, returned_at, return_message FROM transactions
+WHERE ? IS NULL OR item_id = ?
+ORDER BY checked_out_at DESC, id
+`
+
+type ListTransactionsParams struct {
+	ItemID sql.NullInt64
+}
+
+func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]Transaction, error) {
+	rows, err := q.db.QueryContext(ctx, listTransactions, arg.ItemID, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Transaction
+	for rows.Next() {
+		var i Transaction
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.OwnerKind,
+			&i.OwnerID,
+			&i.BorrowerID,
+			&i.Quantity,
+			&i.Purpose,
+			&i.DueAt,
+			&i.BorrowInClubRoom,
+			&i.RequestID,
+			&i.Status,
+			&i.CheckedOutAt,
+			&i.ReturnedAt,
+			&i.ReturnMessage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const returnTransaction = `-- name: ReturnTransaction :execrows
+UPDATE transactions
+SET status = 'returned', returned_at = ?, return_message = ?
+WHERE id = ? AND status = 'borrowed'
+`
+
+type ReturnTransactionParams struct {
+	ReturnedAt    sql.NullTime
+	ReturnMessage string
+	ID            string
+}
+
+func (q *Queries) ReturnTransaction(ctx context.Context, arg ReturnTransactionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, returnTransaction, arg.ReturnedAt, arg.ReturnMessage, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const sumBorrowedQuantity = `-- name: SumBorrowedQuantity :one
+SELECT CAST(COALESCE(SUM(quantity), 0) AS SIGNED) AS borrowed
+FROM transactions
+WHERE item_id = ? AND owner_kind = ? AND owner_id = ?
+  AND status = 'borrowed'
+`
+
+type SumBorrowedQuantityParams struct {
+	ItemID    int64
+	OwnerKind TransactionsOwnerKind
+	OwnerID   string
+}
+
+func (q *Queries) SumBorrowedQuantity(ctx context.Context, arg SumBorrowedQuantityParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumBorrowedQuantity, arg.ItemID, arg.OwnerKind, arg.OwnerID)
+	var borrowed int64
+	err := row.Scan(&borrowed)
+	return borrowed, err
 }
