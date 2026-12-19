@@ -143,7 +143,7 @@ func TestBorrow(t *testing.T) {
 				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
-				manager := mock_domain.NewMockTxManager(ctrl)
+				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				if tc.beginErr != nil {
 					manager.EXPECT().
 						WithinTx(t.Context(), gomock.Any()).
@@ -151,8 +151,8 @@ func TestBorrow(t *testing.T) {
 				} else {
 					manager.EXPECT().
 						WithinTx(t.Context(), gomock.Any()).
-						DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
-							err := fn(domain.TxRepositories{
+						DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
+							err := fn(usecase.LendingRepositories{
 								Ownership:   ownerships,
 								Transaction: transactions,
 							})
@@ -358,11 +358,11 @@ func TestRequestBorrow(t *testing.T) {
 						})
 				}
 
-				manager := mock_domain.NewMockTxManager(ctrl)
+				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				manager.EXPECT().
 					WithinTx(t.Context(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
-						return fn(domain.TxRepositories{
+					DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
+						return fn(usecase.LendingRepositories{
 							Ownership: ownerships,
 							Request:   requests,
 						})
@@ -555,13 +555,13 @@ func TestApproveRequest(t *testing.T) {
 					GetByID(t.Context(), id).
 					Return(request, tc.requestErr)
 
-				manager := mock_domain.NewMockTxManager(ctrl)
+				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				var lockOwnership *gomock.Call
 				if tc.requestErr == nil && tc.status == domain.Pending {
 					manager.EXPECT().
 						WithinTx(t.Context(), gomock.Any()).
-						DoAndReturn(func(_ context.Context, fn func(domain.TxRepositories) error) error {
-							return fn(domain.TxRepositories{
+						DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
+							return fn(usecase.LendingRepositories{
 								Ownership:   ownerships,
 								Request:     requests,
 								Transaction: transactions,
