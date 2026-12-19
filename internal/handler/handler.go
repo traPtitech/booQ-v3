@@ -10,28 +10,21 @@ type handler struct {
 	itemUseCase        usecase.ItemUseCase
 	ownershipUseCase   usecase.OwnershipUseCase
 	transactionUseCase usecase.TransactionUseCase
+	fileUseCase        usecase.FileUseCase
 }
 
 func NewHandler(
 	itemUseCase usecase.ItemUseCase,
 	ownershipUseCase usecase.OwnershipUseCase,
 	transactionUseCase usecase.TransactionUseCase,
+	fileUseCase usecase.FileUseCase,
 ) openapi.ServerInterface {
 	return &handler{
 		itemUseCase:        itemUseCase,
 		ownershipUseCase:   ownershipUseCase,
 		transactionUseCase: transactionUseCase,
+		fileUseCase:        fileUseCase,
 	}
-}
-
-func (h handler) PostFile(ctx echo.Context) error {
-	//TODO implement me
-	panic("implement me")
-}
-
-func (h handler) GetFile(ctx echo.Context, fileId string) error {
-	//TODO implement me
-	panic("implement me")
 }
 
 func (h handler) GetItems(ctx echo.Context, params openapi.GetItemsParams) error {

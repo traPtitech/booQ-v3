@@ -17,4 +17,6 @@ var (
 	ErrInvalidRequestStatus     = errors.New("invalid request status")
 	ErrInvalidState             = errors.New("invalid state")
 	ErrInvalidDueDate           = errors.New("due date must be in the future")
+	ErrFileTooLarge             = errors.New("file is too large")
+	ErrInvalidFileType          = errors.New("invalid file type")
 )

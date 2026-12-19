@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	_, err := storageEnabled()
+	enableStorage, err := storageEnabled()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -95,7 +95,12 @@ func main() {
 		repository.NewTransactionRepository(db),
 	)
 
-	h := handler.NewHandler(itemUC, ownershipUC, transactionUC)
+	var fileUC usecase.FileUseCase
+	if enableStorage {
+		fileUC = usecase.NewFileUseCase(repository.NewFileRepository(db), newFileStorage())
+	}
+
+	h := handler.NewHandler(itemUC, ownershipUC, transactionUC, fileUC)
 	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))
@@ -134,6 +139,9 @@ func newFileStorage() domain.FileStorage {
 	dir := os.Getenv("UPLOAD_DIR")
 	if dir == "" {
 		dir = "./uploads"
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		log.Fatal(err)
 	}
 	s, err := storage.NewLocalStorage(dir)
 	if err != nil {

@@ -3,10 +3,12 @@ package domain
 import (
 	"io"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type File struct {
-	ID        int
+	ID        uuid.UUID
 	Name      string // 保存時のファイル名（UUID等）
 	MimeType  string // image/jpeg, image/png
 	CreatedAt time.Time
@@ -14,7 +16,7 @@ type File struct {
 
 type FileRepository interface {
 	Create(file *File) (*File, error)
-	GetByID(id int) (*File, error)
+	GetByID(id uuid.UUID) (*File, error)
 }
 
 type FileStorage interface {

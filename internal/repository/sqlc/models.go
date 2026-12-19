@@ -276,6 +276,13 @@ type Comment struct {
 	DeletedAt sql.NullTime
 }
 
+type File struct {
+	ID        string
+	Name      string
+	MimeType  string
+	CreatedAt time.Time
+}
+
 type Like struct {
 	ItemID int64
 	UserID string

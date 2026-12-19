@@ -59,6 +59,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 
 	t.Cleanup(func() {
 		for _, table := range []string{
+			"files",
 			"transactions",
 			"transaction_requests",
 			"ownerships",
