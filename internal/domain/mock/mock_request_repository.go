@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	uuid "github.com/google/uuid"
 	domain "github.com/traPtitech/booQ-v3/internal/domain"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -57,7 +58,7 @@ func (mr *MockRequestRepositoryMockRecorder) Create(request any) *gomock.Call {
 }
 
 // GetByID mocks base method.
-func (m *MockRequestRepository) GetByID(id int) (*domain.TransactionRequest, error) {
+func (m *MockRequestRepository) GetByID(id uuid.UUID) (*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetByID", id)
 	ret0, _ := ret[0].(*domain.TransactionRequest)
