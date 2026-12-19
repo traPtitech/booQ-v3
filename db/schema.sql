@@ -54,7 +54,7 @@ CREATE TABLE transaction_requests (
     decided_by VARCHAR(64) NULL,
     reply_message TEXT NOT NULL,
     FOREIGN KEY (item_id, owner_kind, owner_id)
-        REFERENCES ownerships (item_id, owner_kind, owner_id),
+        REFERENCES ownerships (item_id, owner_kind, owner_id) ON DELETE CASCADE,
     INDEX idx_request_ownership_status (item_id, owner_kind, owner_id, status),
     INDEX idx_request_borrower_status (borrower_id, status),
     CHECK (due_at > created_at),
@@ -80,9 +80,9 @@ CREATE TABLE transactions (
     returned_at DATETIME(6) NULL,
     return_message TEXT NOT NULL,
     UNIQUE (request_id),
-    FOREIGN KEY (request_id) REFERENCES transaction_requests (id),
+    FOREIGN KEY (request_id) REFERENCES transaction_requests (id) ON DELETE CASCADE,
     FOREIGN KEY (item_id, owner_kind, owner_id)
-        REFERENCES ownerships (item_id, owner_kind, owner_id),
+        REFERENCES ownerships (item_id, owner_kind, owner_id) ON DELETE CASCADE,
     INDEX idx_transaction_ownership_status (item_id, owner_kind, owner_id, status),
     INDEX idx_transaction_borrower_status (borrower_id, status),
     CHECK (due_at > checked_out_at),
