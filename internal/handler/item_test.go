@@ -121,7 +121,7 @@ func TestPostItem(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			items := usecase.NewItemUseCase(manager)
-			h := handler.NewHandler(items, nil)
+			h := handler.NewHandler(items, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, "/items", strings.NewReader(tc.body))
@@ -337,7 +337,7 @@ func TestGetItemDetail(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			items := usecase.NewItemUseCase(manager)
-			h := handler.NewHandler(items, nil)
+			h := handler.NewHandler(items, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
@@ -485,7 +485,7 @@ func TestPatchItem(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			items := usecase.NewItemUseCase(manager)
-			h := handler.NewHandler(items, nil)
+			h := handler.NewHandler(items, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
@@ -561,7 +561,7 @@ func TestDeleteItem(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			items := usecase.NewItemUseCase(manager)
-			h := handler.NewHandler(items, nil)
+			h := handler.NewHandler(items, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)

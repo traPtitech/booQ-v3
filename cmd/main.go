@@ -78,10 +78,24 @@ func main() {
 		}
 	})
 
+	lendingTxManager := repository.NewTxManager(db, func(tx *sql.Tx) usecase.LendingRepositories {
+		return usecase.LendingRepositories{
+			Ownership:   repository.NewTxOwnershipRepository(tx),
+			Transaction: repository.NewTransactionRepository(tx),
+			Request:     repository.NewRequestRepository(tx),
+		}
+	})
+
 	itemUC := usecase.NewItemUseCase(itemTxManager)
 	ownershipUC := usecase.NewOwnershipUseCase(ownershipRepo, ownershipTxManager)
 
-	h := handler.NewHandler(itemUC, ownershipUC)
+	transactionUC := usecase.NewTransactionUseCase(
+		lendingTxManager,
+		repository.NewRequestRepository(db),
+		repository.NewTransactionRepository(db),
+	)
+
+	h := handler.NewHandler(itemUC, ownershipUC, transactionUC)
 	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))

@@ -123,15 +123,18 @@ func (e TransactionRequestOwnerKind) Valid() bool {
 
 // Defines values for TransactionRequestStatus.
 const (
-	Approved TransactionRequestStatus = "approved"
-	Pending  TransactionRequestStatus = "pending"
-	Rejected TransactionRequestStatus = "rejected"
+	Approved  TransactionRequestStatus = "approved"
+	Cancelled TransactionRequestStatus = "cancelled"
+	Pending   TransactionRequestStatus = "pending"
+	Rejected  TransactionRequestStatus = "rejected"
 )
 
 // Valid indicates whether the value is a known member of the TransactionRequestStatus enum.
 func (e TransactionRequestStatus) Valid() bool {
 	switch e {
 	case Approved:
+		return true
+	case Cancelled:
 		return true
 	case Pending:
 		return true
@@ -144,6 +147,9 @@ func (e TransactionRequestStatus) Valid() bool {
 
 // BorrowRequest defines model for borrowRequest.
 type BorrowRequest struct {
+	// BorrowInClubRoom Example: true
+	BorrowInClubRoom *bool `json:"borrowInClubRoom,omitempty"`
+
 	// BorrowerId Example: kavos
 	BorrowerId *string `json:"borrowerId,omitempty"`
 
@@ -468,7 +474,7 @@ type PatchOwnershipParams struct {
 // GetBorrowRequestsParams defines parameters for GetBorrowRequests.
 type GetBorrowRequestsParams struct {
 	// ItemId 指定した物品の貸出申請履歴を取得します。
-	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+	ItemId *int `form:"itemId,omitempty" json:"itemId,omitempty"`
 
 	// OwnerKind 指定した所有者の種類(user or group)の貸出申請履歴を取得します。
 	OwnerKind *string `form:"ownerKind,omitempty" json:"ownerKind,omitempty"`
@@ -498,7 +504,7 @@ type PostBorrowRequestRejectJSONBody struct {
 // GetTransactionsParams defines parameters for GetTransactions.
 type GetTransactionsParams struct {
 	// ItemId 指定した物品の貸出履歴を取得します。
-	ItemId *string `form:"itemId,omitempty" json:"itemId,omitempty"`
+	ItemId *int `form:"itemId,omitempty" json:"itemId,omitempty"`
 }
 
 // PostReturnJSONBody defines parameters for PostReturn.
