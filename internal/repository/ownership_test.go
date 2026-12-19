@@ -276,7 +276,12 @@ func TestOwnershipRepositoryCreate(t *testing.T) {
                 VALUES (1, 'user', 'alice', 1, 'immediate', '本棚')`)
 			require.NoError(t, err)
 
-			got, err := repo.Create(t.Context(), &tc.input)
+			var got *domain.Ownership
+			err = NewTxManager(db, NewTxOwnershipRepository).WithinTx(t.Context(), func(txRepo domain.TxOwnershipRepository) error {
+				var err error
+				got, err = txRepo.Create(t.Context(), &tc.input)
+				return err
+			})
 
 			require.ErrorIs(t, err, tc.wantErr)
 			if tc.wantErr == domain.ErrOwnershipAlreadyExists {
@@ -388,7 +393,13 @@ func TestOwnershipRepositorySave(t *testing.T) {
                        (1, 'user', 'alice', 1, 'immediate', '本棚')`)
 			require.NoError(t, err)
 
-			err = repo.Save(t.Context(), &tc.input)
+			err = NewTxManager(db, NewTxOwnershipRepository).WithinTx(t.Context(), func(txRepo domain.TxOwnershipRepository) error {
+				if _, err := txRepo.GetForUpdate(t.Context(), tc.input.Key); err != nil {
+					return err
+				}
+
+				return txRepo.Save(t.Context(), &tc.input)
+			})
 			require.ErrorIs(t, err, tc.wantErr)
 
 			if tc.wantErr == nil {
@@ -481,7 +492,7 @@ func TestOwnershipRepositoryDelete(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := NewOwnershipRepository(setupTestDB(t))
+			setupTestDB(t)
 
 			_, err := db.ExecContext(t.Context(), `
                 INSERT INTO items (id, name, description, img_url, created_at, updated_at, deleted_at)
@@ -533,7 +544,13 @@ func TestOwnershipRepositoryDelete(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			err = repo.Delete(t.Context(), tc.key)
+			err = NewTxManager(db, NewTxOwnershipRepository).WithinTx(t.Context(), func(txRepo domain.TxOwnershipRepository) error {
+				if _, err := txRepo.GetForUpdate(t.Context(), tc.key); err != nil {
+					return err
+				}
+
+				return txRepo.Delete(t.Context(), tc.key)
+			})
 			require.ErrorIs(t, err, tc.wantErr)
 
 			var exists, loan, request, other bool

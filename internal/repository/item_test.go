@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 
@@ -8,6 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
+
+func newItemForTest(tx *sql.Tx) domain.ItemRepository {
+	return NewItemRepository(tx)
+}
 
 func TestItemRepositoryGetByID(t *testing.T) {
 	jst, err := time.LoadLocation("Asia/Tokyo")
@@ -158,7 +163,12 @@ func TestItemRepositoryCreate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := NewItemRepository(setupTestDB(t))
 
-			got, err := repo.Create(t.Context(), tc.input)
+			var got *domain.Item
+			err := NewTxManager(db, newItemForTest).WithinTx(t.Context(), func(items domain.ItemRepository) error {
+				var err error
+				got, err = items.Create(t.Context(), tc.input)
+				return err
+			})
 
 			require.ErrorIs(t, err, tc.wantErr)
 			if tc.wantErr != nil {
@@ -303,7 +313,12 @@ func TestItemRepositoryUpdate(t *testing.T) {
 				Tags:        tc.tags,
 			}
 
-			got, err := repo.Update(t.Context(), input)
+			var got *domain.Item
+			err := NewTxManager(db, newItemForTest).WithinTx(t.Context(), func(items domain.ItemRepository) error {
+				var err error
+				got, err = items.Update(t.Context(), input)
+				return err
+			})
 
 			require.ErrorIs(t, err, tc.wantErr)
 			if tc.wantErr != nil {
@@ -453,7 +468,7 @@ func TestItemRepositoryGetDetailByID(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := NewItemRepository(setupTestDB(t))
+			setupTestDB(t)
 
 			if item := tc.seed; item != nil {
 				_, err := db.ExecContext(t.Context(), `
@@ -485,7 +500,12 @@ func TestItemRepositoryGetDetailByID(t *testing.T) {
 				tc.setup(t)
 			}
 
-			got, err := repo.GetDetailByID(t.Context(), tc.id)
+			var got *domain.ItemDetail
+			err := NewTxManager(db, newItemForTest).WithinReadOnlyTx(t.Context(), func(items domain.ItemRepository) error {
+				var err error
+				got, err = items.GetDetailByID(t.Context(), tc.id)
+				return err
+			})
 
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Equal(t, tc.want, got)
@@ -657,7 +677,10 @@ func TestItemRepositoryDelete(t *testing.T) {
 				tc.setup(t)
 			}
 
-			err := repo.Delete(t.Context(), tc.id)
+			manager := NewTxManager(db, newItemForTest)
+			err := manager.WithinTx(t.Context(), func(items domain.ItemRepository) error {
+				return items.Delete(t.Context(), tc.id)
+			})
 
 			require.ErrorIs(t, err, tc.wantErr)
 			if tc.seed == nil {
@@ -672,7 +695,10 @@ func TestItemRepositoryDelete(t *testing.T) {
 			got, err := repo.GetByID(t.Context(), tc.id)
 			if deleted {
 				assert.ErrorIs(t, err, domain.ErrNotFound)
-				assert.ErrorIs(t, repo.Delete(t.Context(), tc.id), domain.ErrNotFound)
+				err = manager.WithinTx(t.Context(), func(items domain.ItemRepository) error {
+					return items.Delete(t.Context(), tc.id)
+				})
+				assert.ErrorIs(t, err, domain.ErrNotFound)
 			} else {
 				require.NoError(t, err)
 				assert.Equal(t, tc.seed, got)

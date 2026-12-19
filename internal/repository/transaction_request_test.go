@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"math"
 	"testing"
 	"time"
@@ -10,6 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
+
+func newRequestForTest(tx *sql.Tx) domain.RequestRepository {
+	return NewRequestRepository(tx)
+}
 
 func TestRequestRepositoryGetByID(t *testing.T) {
 	ctx := t.Context()
@@ -188,7 +193,12 @@ func TestRequestRepositoryCreate(t *testing.T) {
 				CreatedAt:        now,
 			}
 
-			got, err := repo.Create(ctx, &input)
+			var got *domain.TransactionRequest
+			err = NewTxManager(db, newRequestForTest).WithinTx(ctx, func(txRepo domain.RequestRepository) error {
+				var err error
+				got, err = txRepo.Create(ctx, &input)
+				return err
+			})
 			require.ErrorIs(t, err, tc.wantErr)
 			if tc.wantErr != nil {
 				assert.Nil(t, got)
@@ -256,7 +266,10 @@ func TestRequestRepositorySave(t *testing.T) {
 			}
 			original, err := domain.NewTransactionRequest(key, "bob", 2, "読書", now.Add(time.Hour), true, now)
 			require.NoError(t, err)
-			_, err = repo.Create(ctx, &original)
+			err = NewTxManager(db, newRequestForTest).WithinTx(ctx, func(txRepo domain.RequestRepository) error {
+				_, err := txRepo.Create(ctx, &original)
+				return err
+			})
 			require.NoError(t, err)
 
 			var next domain.TransactionRequest
