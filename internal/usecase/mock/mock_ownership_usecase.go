@@ -14,7 +14,6 @@ import (
 	reflect "reflect"
 
 	domain "github.com/traPtitech/booQ-v3/internal/domain"
-	usecase "github.com/traPtitech/booQ-v3/internal/usecase"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -87,16 +86,16 @@ func (mr *MockOwnershipUseCaseMockRecorder) ListOwnership(ctx, itemID any) *gomo
 }
 
 // UpdateOwnership mocks base method.
-func (m *MockOwnershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, cmd usecase.UpdateOwnershipCommand) (*domain.Ownership, error) {
+func (m *MockOwnershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateOwnership", ctx, key, cmd)
+	ret := m.ctrl.Call(m, "UpdateOwnership", ctx, key, ownership)
 	ret0, _ := ret[0].(*domain.Ownership)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpdateOwnership indicates an expected call of UpdateOwnership.
-func (mr *MockOwnershipUseCaseMockRecorder) UpdateOwnership(ctx, key, cmd any) *gomock.Call {
+func (mr *MockOwnershipUseCaseMockRecorder) UpdateOwnership(ctx, key, ownership any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateOwnership", reflect.TypeOf((*MockOwnershipUseCase)(nil).UpdateOwnership), ctx, key, cmd)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateOwnership", reflect.TypeOf((*MockOwnershipUseCase)(nil).UpdateOwnership), ctx, key, ownership)
 }

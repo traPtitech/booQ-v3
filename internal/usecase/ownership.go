@@ -9,15 +9,8 @@ import (
 type OwnershipUseCase interface {
 	ListOwnership(ctx context.Context, itemID int) ([]*domain.Ownership, error)
 	CreateOwnership(ctx context.Context, ownership domain.Ownership) (*domain.Ownership, error)
-	UpdateOwnership(ctx context.Context, key domain.OwnershipKey, cmd UpdateOwnershipCommand) (*domain.Ownership, error)
+	UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error)
 	DeleteOwnership(ctx context.Context, key domain.OwnershipKey) error
-}
-
-type UpdateOwnershipCommand struct {
-	Owner    domain.OwnerRef
-	Quantity int
-	Policy   domain.LendingPolicy
-	Memo     string
 }
 
 type ownershipUseCase struct {
@@ -65,21 +58,21 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 	return u.ownershipRepo.Create(ctx, &ownership)
 }
 
-func (u *ownershipUseCase) UpdateOwnership(
-	ctx context.Context,
-	key domain.OwnershipKey,
-	cmd UpdateOwnershipCommand,
-) (*domain.Ownership, error) {
+func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
 	current, err := u.ownershipRepo.Get(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 
-	if cmd.Owner != key.Owner() {
+	if ownership.Key.ItemID != key.ItemID {
+		return nil, domain.ErrInvalidItemID
+	}
+
+	if ownership.Key.Owner() != key.Owner() {
 		return nil, domain.ErrOwnerChangeNotAllowed
 	}
 
-	if cmd.Policy != current.Policy {
+	if ownership.Policy != current.Policy {
 		pending, err := u.requestRepo.HasPending(ctx, key)
 		if err != nil {
 			return nil, err
@@ -94,7 +87,7 @@ func (u *ownershipUseCase) UpdateOwnership(
 		return nil, err
 	}
 
-	next, err := current.ChangeSettings(cmd.Quantity, cmd.Policy, cmd.Memo, borrowed)
+	next, err := current.ChangeSettings(ownership.Quantity, ownership.Policy, ownership.Memo, borrowed)
 	if err != nil {
 		return nil, err
 	}
