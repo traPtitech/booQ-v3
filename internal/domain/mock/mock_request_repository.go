@@ -115,18 +115,3 @@ func (mr *MockRequestRepositoryMockRecorder) Save(ctx, request any) *gomock.Call
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockRequestRepository)(nil).Save), ctx, request)
 }
-
-// SaveApproval mocks base method.
-func (m *MockRequestRepository) SaveApproval(ctx context.Context, request *domain.TransactionRequest, transaction *domain.Transaction) (*domain.Transaction, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SaveApproval", ctx, request, transaction)
-	ret0, _ := ret[0].(*domain.Transaction)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SaveApproval indicates an expected call of SaveApproval.
-func (mr *MockRequestRepositoryMockRecorder) SaveApproval(ctx, request, transaction any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveApproval", reflect.TypeOf((*MockRequestRepository)(nil).SaveApproval), ctx, request, transaction)
-}

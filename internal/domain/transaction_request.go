@@ -138,6 +138,7 @@ type RequestRepository interface {
 	List(ctx context.Context, query TransactionRequestQuery) ([]*TransactionRequest, error)
 	HasPending(ctx context.Context, key OwnershipKey) (bool, error)
 	Create(ctx context.Context, request *TransactionRequest) (*TransactionRequest, error)
+
+	// Save は pending の申請のみ更新し、それ以外だったらErrInvalidStateを返す
 	Save(ctx context.Context, request *TransactionRequest) error
-	SaveApproval(ctx context.Context, request *TransactionRequest, transaction *Transaction) (*Transaction, error)
 }
