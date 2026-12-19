@@ -19,7 +19,7 @@ func (h handler) PostItem(ctx echo.Context) error {
 
 	item := toDomainItem(req)
 
-	created, err := h.items.CreateItem(ctx.Request().Context(), item)
+	created, err := h.itemUseCase.CreateItem(ctx.Request().Context(), item)
 	if err != nil {
 		return itemError(err)
 	}
@@ -28,7 +28,7 @@ func (h handler) PostItem(ctx echo.Context) error {
 }
 
 func (h handler) GetItemDetail(ctx echo.Context, itemID int) error {
-	detail, err := h.items.GetItemDetailByID(ctx.Request().Context(), itemID)
+	detail, err := h.itemUseCase.GetItemDetailByID(ctx.Request().Context(), itemID)
 	if err != nil {
 		return itemError(err)
 	}
@@ -46,7 +46,7 @@ func (h handler) PatchItem(ctx echo.Context, itemID int) error {
 
 	item.ID = itemID
 
-	updated, err := h.items.UpdateItem(ctx.Request().Context(), item)
+	updated, err := h.itemUseCase.UpdateItem(ctx.Request().Context(), item)
 	if err != nil {
 		return itemError(err)
 	}
@@ -55,7 +55,7 @@ func (h handler) PatchItem(ctx echo.Context, itemID int) error {
 }
 
 func (h handler) DeleteItem(ctx echo.Context, itemID int) error {
-	if err := h.items.DeleteItem(ctx.Request().Context(), itemID); err != nil {
+	if err := h.itemUseCase.DeleteItem(ctx.Request().Context(), itemID); err != nil {
 		return itemError(err)
 	}
 
@@ -134,18 +134,7 @@ func toOpenAPIItemDetail(detail *domain.ItemDetail) openapi.ItemDetail {
 
 	ownerships := make([]openapi.Ownership, 0, len(detail.Ownerships))
 	for _, owner := range detail.Ownerships {
-		ownership := owner.Ownership
-		kind := openapi.OwnershipOwnerKind(ownership.Key.OwnerKind)
-		policy := openapi.OwnershipPolicy(ownership.Policy)
-
-		ownerships = append(ownerships, openapi.Ownership{
-			ItemId:      &ownership.Key.ItemID,
-			OwnerId:     &ownership.Key.OwnerID,
-			OwnerKind:   &kind,
-			Quantity:    &ownership.Quantity,
-			Policy:      &policy,
-			Description: &ownership.Memo,
-		})
+		ownerships = append(ownerships, toOpenAPIOwnership(owner.Ownership))
 	}
 
 	return openapi.ItemDetail{

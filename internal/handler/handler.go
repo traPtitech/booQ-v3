@@ -8,11 +8,12 @@ import (
 )
 
 type handler struct {
-	items usecase.ItemUseCase
+	itemUseCase      usecase.ItemUseCase
+	ownershipUseCase usecase.OwnershipUseCase
 }
 
-func NewHandler(items usecase.ItemUseCase) openapi.ServerInterface {
-	return &handler{items: items}
+func NewHandler(itemUseCase usecase.ItemUseCase /*, ownershipUseCase usecase.OwnershipUseCase*/) openapi.ServerInterface {
+	return &handler{itemUseCase: itemUseCase}
 }
 
 func (h handler) PostFile(ctx echo.Context) error {
@@ -41,21 +42,6 @@ func (h handler) DeleteLike(ctx echo.Context, itemId int) error {
 }
 
 func (h handler) PostLike(ctx echo.Context, itemId int) error {
-	//TODO implement me
-	panic("implement me")
-}
-
-func (h handler) DeleteOwnership(ctx echo.Context, itemId int, params openapi.DeleteOwnershipParams) error {
-	//TODO implement me
-	panic("implement me")
-}
-
-func (h handler) PatchOwnership(ctx echo.Context, itemId int, params openapi.PatchOwnershipParams) error {
-	//TODO implement me
-	panic("implement me")
-}
-
-func (h handler) PostOwnership(ctx echo.Context, itemId int) error {
 	//TODO implement me
 	panic("implement me")
 }
