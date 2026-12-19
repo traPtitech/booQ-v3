@@ -47,15 +47,5 @@ ORDER BY created_at, id;
 -- name: ListItemLikes :many
 SELECT * FROM likes WHERE item_id = ? ORDER BY user_id;
 
--- name: ListItemOwnerships :many
-SELECT * FROM ownerships WHERE item_id = ? ORDER BY owner_kind, owner_id;
-
 -- name: LockItemOwnerships :many
 SELECT owner_id FROM ownerships WHERE item_id = ? FOR UPDATE;
-
--- name: IsItemInUse :one
-SELECT EXISTS (
-    SELECT 1 FROM transactions AS t WHERE t.item_id = sqlc.arg(item_id) AND t.status = 'borrowed'
-) OR EXISTS (
-    SELECT 1 FROM transaction_requests AS r WHERE r.item_id = sqlc.arg(item_id) AND r.status = 'pending'
-) AS in_use;

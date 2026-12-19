@@ -14,12 +14,12 @@ import (
 func (h handler) PostItem(ctx echo.Context) error {
 	var req openapi.PostItemJSONRequestBody
 	if err := ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, "リクエストボディが不正です")
 	}
 
 	item := toDomainItem(req)
 
-	created, err := h.items.CreateItem(ctx.Request().Context(), item)
+	created, err := h.itemUseCase.CreateItem(ctx.Request().Context(), item)
 	if err != nil {
 		return itemError(err)
 	}
@@ -28,7 +28,7 @@ func (h handler) PostItem(ctx echo.Context) error {
 }
 
 func (h handler) GetItemDetail(ctx echo.Context, itemID int) error {
-	detail, err := h.items.GetItemDetailByID(ctx.Request().Context(), itemID)
+	detail, err := h.itemUseCase.GetItemDetailByID(ctx.Request().Context(), itemID)
 	if err != nil {
 		return itemError(err)
 	}
@@ -39,14 +39,14 @@ func (h handler) GetItemDetail(ctx echo.Context, itemID int) error {
 func (h handler) PatchItem(ctx echo.Context, itemID int) error {
 	var req openapi.PatchItemJSONRequestBody
 	if err := ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, "リクエストボディが不正です")
 	}
 
 	item := toDomainItem(req)
 
 	item.ID = itemID
 
-	updated, err := h.items.UpdateItem(ctx.Request().Context(), item)
+	updated, err := h.itemUseCase.UpdateItem(ctx.Request().Context(), item)
 	if err != nil {
 		return itemError(err)
 	}
@@ -55,7 +55,7 @@ func (h handler) PatchItem(ctx echo.Context, itemID int) error {
 }
 
 func (h handler) DeleteItem(ctx echo.Context, itemID int) error {
-	if err := h.items.DeleteItem(ctx.Request().Context(), itemID); err != nil {
+	if err := h.itemUseCase.DeleteItem(ctx.Request().Context(), itemID); err != nil {
 		return itemError(err)
 	}
 
@@ -66,9 +66,10 @@ func itemError(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return echo.NewHTTPError(http.StatusNotFound).SetInternal(err)
-	case errors.Is(err, domain.ErrInvalidItemID),
-		errors.Is(err, domain.ErrOwnershipInUse):
-		return echo.NewHTTPError(http.StatusBadRequest).SetInternal(err)
+	case errors.Is(err, domain.ErrInvalidItemID):
+		return echo.NewHTTPError(http.StatusBadRequest, "不正なitemIDです").SetInternal(err)
+	case errors.Is(err, domain.ErrOwnershipInUse):
+		return echo.NewHTTPError(http.StatusBadRequest, "貸出中または申請中の物品は削除できません").SetInternal(err)
 	default:
 		return echo.NewHTTPError(http.StatusInternalServerError).SetInternal(err)
 	}
@@ -134,18 +135,7 @@ func toOpenAPIItemDetail(detail *domain.ItemDetail) openapi.ItemDetail {
 
 	ownerships := make([]openapi.Ownership, 0, len(detail.Ownerships))
 	for _, owner := range detail.Ownerships {
-		ownership := owner.Ownership
-		kind := openapi.OwnershipOwnerKind(ownership.Key.OwnerKind)
-		policy := openapi.OwnershipPolicy(ownership.Policy)
-
-		ownerships = append(ownerships, openapi.Ownership{
-			ItemId:      &ownership.Key.ItemID,
-			OwnerId:     &ownership.Key.OwnerID,
-			OwnerKind:   &kind,
-			Quantity:    &ownership.Quantity,
-			Policy:      &policy,
-			Description: &ownership.Memo,
-		})
+		ownerships = append(ownerships, toOpenAPIOwnership(owner.Ownership))
 	}
 
 	return openapi.ItemDetail{

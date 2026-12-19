@@ -117,25 +117,6 @@ func (q *Queries) GetItemByID(ctx context.Context, id int64) (GetItemByIDRow, er
 	return i, err
 }
 
-const isItemInUse = `-- name: IsItemInUse :one
-SELECT EXISTS (
-    SELECT 1 FROM transactions AS t WHERE t.item_id = ? AND t.status = 'borrowed'
-) OR EXISTS (
-    SELECT 1 FROM transaction_requests AS r WHERE r.item_id = ? AND r.status = 'pending'
-) AS in_use
-`
-
-type IsItemInUseParams struct {
-	ItemID int64
-}
-
-func (q *Queries) IsItemInUse(ctx context.Context, arg IsItemInUseParams) (sql.NullBool, error) {
-	row := q.db.QueryRowContext(ctx, isItemInUse, arg.ItemID, arg.ItemID)
-	var in_use sql.NullBool
-	err := row.Scan(&in_use)
-	return in_use, err
-}
-
 const listItemComments = `-- name: ListItemComments :many
 SELECT id, item_id, user_id, text, created_at, updated_at, deleted_at FROM comments
 WHERE item_id = ? AND deleted_at IS NULL
@@ -187,40 +168,6 @@ func (q *Queries) ListItemLikes(ctx context.Context, itemID int64) ([]Like, erro
 	for rows.Next() {
 		var i Like
 		if err := rows.Scan(&i.ItemID, &i.UserID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listItemOwnerships = `-- name: ListItemOwnerships :many
-SELECT item_id, owner_kind, owner_id, quantity, policy, memo FROM ownerships WHERE item_id = ? ORDER BY owner_kind, owner_id
-`
-
-func (q *Queries) ListItemOwnerships(ctx context.Context, itemID int64) ([]Ownership, error) {
-	rows, err := q.db.QueryContext(ctx, listItemOwnerships, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Ownership
-	for rows.Next() {
-		var i Ownership
-		if err := rows.Scan(
-			&i.ItemID,
-			&i.OwnerKind,
-			&i.OwnerID,
-			&i.Quantity,
-			&i.Policy,
-			&i.Memo,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

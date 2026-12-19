@@ -14,17 +14,17 @@ type ItemUseCase interface {
 }
 
 type itemUseCase struct {
-	items domain.ItemRepository
+	itemRepo domain.ItemRepository
 }
 
-func NewItemUseCase(items domain.ItemRepository) ItemUseCase {
-	return &itemUseCase{items: items}
+func NewItemUseCase(itemRepo domain.ItemRepository) ItemUseCase {
+	return &itemUseCase{itemRepo: itemRepo}
 }
 
 func (u *itemUseCase) CreateItem(ctx context.Context, item domain.Item) (*domain.Item, error) {
 	item.Tags = uniqueTags(item.Tags)
 
-	return u.items.Create(ctx, item)
+	return u.itemRepo.Create(ctx, item)
 }
 
 func (u *itemUseCase) GetItemDetailByID(ctx context.Context, id int) (*domain.ItemDetail, error) {
@@ -32,7 +32,7 @@ func (u *itemUseCase) GetItemDetailByID(ctx context.Context, id int) (*domain.It
 		return nil, domain.ErrInvalidItemID
 	}
 
-	return u.items.GetDetailByID(ctx, id)
+	return u.itemRepo.GetDetailByID(ctx, id)
 }
 
 func (u *itemUseCase) UpdateItem(ctx context.Context, item domain.Item) (*domain.Item, error) {
@@ -42,7 +42,7 @@ func (u *itemUseCase) UpdateItem(ctx context.Context, item domain.Item) (*domain
 
 	item.Tags = uniqueTags(item.Tags)
 
-	return u.items.Update(ctx, item)
+	return u.itemRepo.Update(ctx, item)
 }
 
 func (u *itemUseCase) DeleteItem(ctx context.Context, id int) error {
@@ -50,7 +50,7 @@ func (u *itemUseCase) DeleteItem(ctx context.Context, id int) error {
 		return domain.ErrInvalidItemID
 	}
 
-	return u.items.Delete(ctx, id)
+	return u.itemRepo.Delete(ctx, id)
 }
 
 func uniqueTags(tags []string) []string {
