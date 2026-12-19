@@ -114,7 +114,6 @@ func TestTxManagerWithinTx(t *testing.T) {
 	}
 }
 
-// 貸出-貸出競合のテスト
 func TestTxManagerWithinReadOnlyTx(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -169,6 +168,7 @@ func TestTxManagerReadOnlyRejectsWrite(t *testing.T) {
 	assert.Zero(t, count)
 }
 
+// 貸出-貸出競合のテスト
 func TestConcurrentBorrow(t *testing.T) {
 	tests := []struct {
 		name   string

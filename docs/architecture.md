@@ -223,18 +223,37 @@ repositoryのテストでは、[testcontainers](https://golang.testcontainers.or
 
 ### ロックによる回避
 
-[TxManager](../internal/domain/tx.go) がロックを担当します。`WithinTx`のfnで指定された処理は1つのトランザクションとなります。実際のトランザクションはrepositoryパッケージ内で実装します。
+#### TxManager
+
+[TxManager](../internal/domain/tx.go) がロックを担当します。`WithinTx`のfnで指定された処理は1つのトランザクションとなります。実際のトランザクションはrepositoryパッケージ内で実装します。`WithinReadOnlyTx`は読み取り専用のトランザクションです。
+
+ジェネリクスの引数`T`はトランザクションの対象とするrepositoryを表します。たとえばここに`ItemRepository`と`OwnershipRepository`からなる構造体を指定した場合、この2つのテーブルがロックされます。
 
 ```go
-type TxManager interface {
+type TxManager[T any] interface {
     // WithinTx はfnが成功したらコミットし、エラーを返したらロールバックする
-    WithinTx(ctx context.Context, fn func(TxRepositories) error) error
+    WithinTx(ctx context.Context, fn func(T) error) error
+
+    // WithinReadOnlyTx は複数の読み取りで同じスナップショットを使用する
+    WithinReadOnlyTx(ctx context.Context, fn func(T) error) error
 }
 ```
 
-トランザクションの最初に `Ownership.GetForUpdate` で、`(item_id, owner_kind, owner_id)` に対応する `ownerships` の1行をロックします。
-ロックはトランザクションの終了まで保持します。後続の処理はロックの取得を待ち、先行する処理のコミットを反映した貸出中数量や申請状況を取得します。
-貸出方針や数量の判定にはdomainのメソッドを使います。
+トランザクションは、すべてusecaseで管理します。usecaseの依存に含まれる`TxManager`を使い、トランザクションの範囲を指定します。
+repositoryではトランザクションを作りません。
+
+TxManagerの簡単な例:
+```go
+// usecase/item.go
+err := u.txManager.WithinTx(ctx, func(items domain.ItemRepository) error {
+	updated, err := items.Update(ctx, item)
+	return err
+})
+```
+
+#### GetForUpdate
+
+`TxOwnershipRepository.GetForUpdate`は、Ownershipの取得と同時にitemとownershipをロックします。
 
 #### 貸出-貸出競合の回避
 
@@ -286,12 +305,17 @@ cancelが先に確定した場合の例:
 
 ### テスト
 
-[usecaseのモックテスト](../internal/usecase/transaction_test.go) では、`Borrow` と `ApproveRequest` が所有情報をロックしてから貸出中数量を集計することを確認します。
-また、承認時に `Request.Save` が `domain.ErrInvalidState` を返した場合に、貸出を登録しないことを確認します。
+[tx_test.go](../internal/repository/tx_test.go)で競合時のテストをしています。goroutineを使って競合を再現しています。
 
-現時点では、`TxManager` と貸出・申請のrepositoryにはインターフェースのみ定義しています。
-DB実装時には、Testcontainersで起動したMariaDBで以下の競合を検証します。
-
-- 残り1個に対する2件の直接貸出、または異なる2件の申請の承認では、片方だけが成功する。残数不足で承認できなかった申請は `pending` のまま残る
-- 貸出と所有数量の削減が競合しても、貸出中数量が所有数量を超えない
-- 同じ申請への承認・却下・取消のうち、成功するのは1件だけで、承認が成功した場合に限り貸出が1件登録される
+```go
+go func() {
+    <-start
+    var err error
+    if tc.policy == domain.ApprovalRequired {
+        _, err = uc.ApproveRequest(ctx, "alice", id, "")
+    } else {
+        _, err = uc.Borrow(ctx, key, "bob", 1, "読書", due, false)
+    }
+    results <- err
+}()
+```
