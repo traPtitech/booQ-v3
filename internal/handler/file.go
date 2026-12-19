@@ -12,6 +12,10 @@ import (
 )
 
 func (h *handler) PostFile(ctx echo.Context) error {
+	if h.fileUseCase == nil {
+		return ctx.JSON(http.StatusServiceUnavailable, "ファイル保存機能は使えません")
+	}
+
 	file, err := ctx.FormFile("file")
 	if err != nil {
 		return ctx.JSON(http.StatusBadRequest, "ファイルを指定してください")
@@ -53,6 +57,10 @@ func (h *handler) PostFile(ctx echo.Context) error {
 }
 
 func (h *handler) GetFile(ctx echo.Context, fileId string) error {
+	if h.fileUseCase == nil {
+		return ctx.JSON(http.StatusServiceUnavailable, "ファイル保存機能は使えません")
+	}
+
 	id, err := uuid.Parse(fileId)
 	if err != nil {
 		return ctx.JSON(http.StatusBadRequest, "不正なfileIdです")

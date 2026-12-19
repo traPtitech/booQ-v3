@@ -60,10 +60,18 @@ func TestPostFile(t *testing.T) {
 			wantBody:    wantFile,
 		},
 		{
-			name:       "failure: disabled storage",
+			name:        "failure: disabled storage with valid JPEG",
+			disabled:    true,
+			contentType: "image/jpeg",
+			data:        jpg.Bytes(),
+			wantStatus:  http.StatusServiceUnavailable,
+			wantBody:    `"ファイル保存機能は使えません"`,
+		},
+		{
+			name:       "failure: disabled storage before file validation",
 			disabled:   true,
 			wantStatus: http.StatusServiceUnavailable,
-			wantBody:   `"ファイル保存機能が無効です"`,
+			wantBody:   `"ファイル保存機能は使えません"`,
 		},
 		{
 			name:       "failure: missing file",
@@ -198,7 +206,14 @@ func TestGetFile(t *testing.T) {
 			path:       path,
 			disabled:   true,
 			wantStatus: http.StatusServiceUnavailable,
-			wantBody:   `"ファイル保存機能が無効です"`,
+			wantBody:   `"ファイル保存機能は使えません"`,
+		},
+		{
+			name:       "failure: disabled storage before UUID validation",
+			path:       "/files/invalid",
+			disabled:   true,
+			wantStatus: http.StatusServiceUnavailable,
+			wantBody:   `"ファイル保存機能は使えません"`,
 		},
 		{
 			name:       "failure: invalid UUID",
