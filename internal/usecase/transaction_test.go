@@ -10,9 +10,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 	mock_domain "github.com/traPtitech/booQ-v3/internal/domain/mock"
 	"github.com/traPtitech/booQ-v3/internal/usecase"
+	mock_usecase "github.com/traPtitech/booQ-v3/internal/usecase/mock"
 	"go.uber.org/mock/gomock"
 )
 
@@ -28,18 +30,24 @@ func TestBorrow(t *testing.T) {
 	errCommit := errors.New("commit failed")
 
 	tests := []struct {
-		name      string
-		beginErr  error
-		commitErr error
-		quantity  int
-		dueIn     time.Duration
-		policy    domain.LendingPolicy
-		getErr    error
-		borrowed  *int
-		sumErr    error
-		saveErr   error
-		wantErr   error
+		name        string
+		missingUser bool
+		beginErr    error
+		commitErr   error
+		quantity    int
+		dueIn       time.Duration
+		policy      domain.LendingPolicy
+		getErr      error
+		borrowed    *int
+		sumErr      error
+		saveErr     error
+		wantErr     error
 	}{
+		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
 		{
 			name:     "success: borrow available items",
 			quantity: 1,
@@ -136,6 +144,11 @@ func TestBorrow(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, "alice")
+				}
+
 				now := time.Now()
 				dueAt := now.Add(tc.dueIn)
 
@@ -146,11 +159,11 @@ func TestBorrow(t *testing.T) {
 				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				if tc.beginErr != nil {
 					manager.EXPECT().
-						WithinTx(t.Context(), gomock.Any()).
+						WithinTx(ctx, gomock.Any()).
 						Return(tc.beginErr)
-				} else {
+				} else if !tc.missingUser {
 					manager.EXPECT().
-						WithinTx(t.Context(), gomock.Any()).
+						WithinTx(ctx, gomock.Any()).
 						DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
 							err := fn(usecase.LendingRepositories{
 								Ownership:   ownerships,
@@ -173,15 +186,15 @@ func TestBorrow(t *testing.T) {
 				}
 
 				var lock *gomock.Call
-				if tc.beginErr == nil {
+				if !tc.missingUser && tc.beginErr == nil {
 					lock = ownerships.EXPECT().
-						GetForUpdate(t.Context(), key).
+						GetForUpdate(ctx, key).
 						Return(ownership, tc.getErr)
 				}
 
 				if tc.borrowed != nil {
 					transactions.EXPECT().
-						SumBorrowedQuantity(t.Context(), key).
+						SumBorrowedQuantity(ctx, key).
 						After(lock).
 						Return(*tc.borrowed, tc.sumErr)
 				}
@@ -189,7 +202,7 @@ func TestBorrow(t *testing.T) {
 				var want *domain.Transaction
 				if tc.wantErr == nil || tc.saveErr != nil || tc.commitErr != nil {
 					transactions.EXPECT().
-						Create(t.Context(), gomock.Any()).
+						Create(ctx, gomock.Any()).
 						DoAndReturn(func(
 							_ context.Context,
 							saved *domain.Transaction,
@@ -219,8 +232,8 @@ func TestBorrow(t *testing.T) {
 						})
 				}
 
-				u := usecase.NewTransactionUseCase(manager, nil, nil)
-				got, err := u.Borrow(t.Context(), key, "alice", tc.quantity, "読書", dueAt, true)
+				u := usecase.NewTransactionUseCase(manager, nil, nil, nil)
+				got, err := u.Borrow(ctx, key, tc.quantity, "読書", dueAt, true)
 
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Equal(t, want, got)
@@ -238,14 +251,20 @@ func TestRequestBorrow(t *testing.T) {
 	errSave := errors.New("save failed")
 
 	tests := []struct {
-		name     string
-		quantity int
-		dueIn    time.Duration
-		policy   domain.LendingPolicy
-		getErr   error
-		saveErr  error
-		wantErr  error
+		name        string
+		missingUser bool
+		quantity    int
+		dueIn       time.Duration
+		policy      domain.LendingPolicy
+		getErr      error
+		saveErr     error
+		wantErr     error
 	}{
+		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
 		{
 			name:     "success: request entire stock without reserving it",
 			quantity: 3,
@@ -307,6 +326,11 @@ func TestRequestBorrow(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, "alice")
+				}
+
 				now := time.Now()
 				dueAt := now.Add(tc.dueIn)
 
@@ -314,23 +338,35 @@ func TestRequestBorrow(t *testing.T) {
 				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 
-				var ownership *domain.Ownership
-				if tc.getErr == nil {
-					ownership = &domain.Ownership{
-						Key:      key,
-						Quantity: 3,
-						Policy:   tc.policy,
-					}
-				}
+				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
+				if !tc.missingUser {
+					manager.EXPECT().
+						WithinTx(ctx, gomock.Any()).
+						DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
+							return fn(usecase.LendingRepositories{
+								Ownership: ownerships,
+								Request:   requests,
+							})
+						})
 
-				ownerships.EXPECT().
-					GetForUpdate(t.Context(), key).
-					Return(ownership, tc.getErr)
+					var ownership *domain.Ownership
+					if tc.getErr == nil {
+						ownership = &domain.Ownership{
+							Key:      key,
+							Quantity: 3,
+							Policy:   tc.policy,
+						}
+					}
+
+					ownerships.EXPECT().
+						GetForUpdate(ctx, key).
+						Return(ownership, tc.getErr)
+				}
 
 				var want *domain.TransactionRequest
 				if tc.wantErr == nil || tc.saveErr != nil {
 					requests.EXPECT().
-						Create(t.Context(), gomock.Any()).
+						Create(ctx, gomock.Any()).
 						DoAndReturn(func(
 							_ context.Context,
 							saved *domain.TransactionRequest,
@@ -358,18 +394,8 @@ func TestRequestBorrow(t *testing.T) {
 						})
 				}
 
-				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
-				manager.EXPECT().
-					WithinTx(t.Context(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
-						return fn(usecase.LendingRepositories{
-							Ownership: ownerships,
-							Request:   requests,
-						})
-					})
-
-				u := usecase.NewTransactionUseCase(manager, nil, nil)
-				got, err := u.RequestBorrow(t.Context(), key, "alice", tc.quantity, "読書", dueAt, true)
+				u := usecase.NewTransactionUseCase(manager, nil, nil, nil)
+				got, err := u.RequestBorrow(ctx, key, tc.quantity, "読書", dueAt, true)
 
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Equal(t, want, got)
@@ -389,20 +415,41 @@ func TestApproveRequest(t *testing.T) {
 	errSave := errors.New("save failed")
 	errCreate := errors.New("create failed")
 
+	errAuth := errors.New("group lookup failed")
+
 	tests := []struct {
-		name       string
-		createErr  error
-		requestErr error
-		status     domain.RequestStatus
-		quantity   int
-		dueIn      time.Duration
-		policy     domain.LendingPolicy
-		getErr     error
-		borrowed   *int
-		sumErr     error
-		saveErr    error
-		wantErr    error
+		name        string
+		missingUser bool
+		authErr     error
+		createErr   error
+		requestErr  error
+		status      domain.RequestStatus
+		quantity    int
+		dueIn       time.Duration
+		policy      domain.LendingPolicy
+		getErr      error
+		borrowed    *int
+		sumErr      error
+		saveErr     error
+		wantErr     error
 	}{
+		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
+		{
+			name:    "failure: forbidden",
+			status:  domain.Pending,
+			authErr: domain.ErrForbidden,
+			wantErr: domain.ErrForbidden,
+		},
+		{
+			name:    "failure: group lookup failed",
+			status:  domain.Pending,
+			authErr: errAuth,
+			wantErr: errAuth,
+		},
 		{
 			name:     "success: save approval and loan together",
 			status:   domain.Pending,
@@ -527,6 +574,11 @@ func TestApproveRequest(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, "bob")
+				}
+
 				now := time.Now()
 				dueAt := now.Add(tc.dueIn)
 
@@ -551,15 +603,26 @@ func TestApproveRequest(t *testing.T) {
 					request = new(original)
 				}
 				reader := mock_domain.NewMockRequestRepository(ctrl)
-				reader.EXPECT().
-					GetByID(t.Context(), id).
-					Return(request, tc.requestErr)
+				if !tc.missingUser {
+					reader.EXPECT().
+						GetByID(ctx, id).
+						Return(request, tc.requestErr)
+				}
+
+				authorizer := mock_usecase.NewMockAuthorizer(ctrl)
+				var authorized *gomock.Call
+				if !tc.missingUser && tc.requestErr == nil {
+					authorized = authorizer.EXPECT().
+						RequireOwner(ctx, original.OwnershipKey.Owner()).
+						Return(tc.authErr)
+				}
 
 				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				var lockOwnership *gomock.Call
-				if tc.requestErr == nil && tc.status == domain.Pending {
+				if tc.requestErr == nil && tc.authErr == nil && tc.status == domain.Pending {
 					manager.EXPECT().
-						WithinTx(t.Context(), gomock.Any()).
+						WithinTx(ctx, gomock.Any()).
+						After(authorized).
 						DoAndReturn(func(_ context.Context, fn func(usecase.LendingRepositories) error) error {
 							return fn(usecase.LendingRepositories{
 								Ownership:   ownerships,
@@ -578,13 +641,13 @@ func TestApproveRequest(t *testing.T) {
 					}
 
 					lockOwnership = ownerships.EXPECT().
-						GetForUpdate(t.Context(), key).
+						GetForUpdate(ctx, key).
 						Return(ownership, tc.getErr)
 				}
 
 				if tc.borrowed != nil {
 					transactions.EXPECT().
-						SumBorrowedQuantity(t.Context(), key).
+						SumBorrowedQuantity(ctx, key).
 						After(lockOwnership).
 						Return(*tc.borrowed, tc.sumErr)
 				}
@@ -599,13 +662,13 @@ func TestApproveRequest(t *testing.T) {
 					approved.ReplyMessage = "了解"
 
 					save = requests.EXPECT().
-						Save(t.Context(), &approved).
+						Save(ctx, &approved).
 						Return(tc.saveErr)
 				}
 
 				if tc.wantErr == nil || tc.createErr != nil {
 					transactions.EXPECT().
-						Create(t.Context(), gomock.Any()).
+						Create(ctx, gomock.Any()).
 						After(save).
 						DoAndReturn(func(
 							_ context.Context,
@@ -636,8 +699,8 @@ func TestApproveRequest(t *testing.T) {
 						})
 				}
 
-				u := usecase.NewTransactionUseCase(manager, reader, nil)
-				got, err := u.ApproveRequest(t.Context(), "bob", id, "了解")
+				u := usecase.NewTransactionUseCase(manager, reader, nil, authorizer)
+				got, err := u.ApproveRequest(ctx, id, "了解")
 
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Equal(t, want, got)
@@ -653,13 +716,34 @@ func TestRejectRequest(t *testing.T) {
 	id := uuid.New()
 	errSave := errors.New("save failed")
 
+	errAuth := errors.New("group lookup failed")
+
 	tests := []struct {
-		name    string
-		status  domain.RequestStatus
-		getErr  error
-		saveErr error
-		wantErr error
+		name        string
+		missingUser bool
+		authErr     error
+		status      domain.RequestStatus
+		getErr      error
+		saveErr     error
+		wantErr     error
 	}{
+		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
+		{
+			name:    "failure: forbidden",
+			status:  domain.Pending,
+			authErr: domain.ErrForbidden,
+			wantErr: domain.ErrForbidden,
+		},
+		{
+			name:    "failure: group lookup failed",
+			status:  domain.Pending,
+			authErr: errAuth,
+			wantErr: errAuth,
+		},
 		{
 			name:   "success: reject request with reply",
 			status: domain.Pending,
@@ -685,24 +769,40 @@ func TestRejectRequest(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, "bob")
+				}
+
 				now := time.Now()
-				requests := mock_domain.NewMockRequestRepository(gomock.NewController(t))
+				ctrl := gomock.NewController(t)
+				requests := mock_domain.NewMockRequestRepository(ctrl)
 				original := domain.TransactionRequest{
-					ID:         id,
-					BorrowerID: "alice",
-					Quantity:   2,
-					DueAt:      now.Add(-time.Hour),
-					Status:     tc.status,
-					CreatedAt:  now.Add(-2 * time.Hour),
+					ID:           id,
+					OwnershipKey: domain.OwnershipKey{ItemID: 7, OwnerKind: domain.OwnerUser, OwnerID: "bob"},
+					BorrowerID:   "alice",
+					Quantity:     2,
+					DueAt:        now.Add(-time.Hour),
+					Status:       tc.status,
+					CreatedAt:    now.Add(-2 * time.Hour),
 				}
 				var current *domain.TransactionRequest
 				if tc.getErr == nil {
 					current = new(original)
 				}
 
-				requests.EXPECT().
-					GetByID(t.Context(), id).
-					Return(current, tc.getErr)
+				if !tc.missingUser {
+					requests.EXPECT().
+						GetByID(ctx, id).
+						Return(current, tc.getErr)
+				}
+
+				authorizer := mock_usecase.NewMockAuthorizer(ctrl)
+				if !tc.missingUser && tc.getErr == nil {
+					authorizer.EXPECT().
+						RequireOwner(ctx, original.OwnershipKey.Owner()).
+						Return(tc.authErr)
+				}
 
 				var want *domain.TransactionRequest
 				if tc.wantErr == nil || tc.saveErr != nil {
@@ -713,15 +813,15 @@ func TestRejectRequest(t *testing.T) {
 					next.ReplyMessage = "貸出中です"
 
 					requests.EXPECT().
-						Save(t.Context(), &next).
+						Save(ctx, &next).
 						Return(tc.saveErr)
 					if tc.saveErr == nil {
 						want = &next
 					}
 				}
 
-				u := usecase.NewTransactionUseCase(nil, requests, nil)
-				got, err := u.RejectRequest(t.Context(), "bob", id, "貸出中です")
+				u := usecase.NewTransactionUseCase(nil, requests, nil, authorizer)
+				got, err := u.RejectRequest(ctx, id, "貸出中です")
 
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Equal(t, want, got)
@@ -738,28 +838,45 @@ func TestCancelRequest(t *testing.T) {
 	errSave := errors.New("save failed")
 
 	tests := []struct {
-		name    string
-		status  domain.RequestStatus
-		getErr  error
-		saveErr error
-		wantErr error
+		name        string
+		missingUser bool
+		actor       string
+		status      domain.RequestStatus
+		getErr      error
+		saveErr     error
+		wantErr     error
 	}{
 		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
+		{
+			name:    "failure: another user",
+			actor:   "bob",
+			status:  domain.Pending,
+			wantErr: domain.ErrForbidden,
+		},
+		{
 			name:   "success: cancel pending request",
+			actor:  "alice",
 			status: domain.Pending,
 		},
 		{
 			name:    "failure: not found",
+			actor:   "alice",
 			getErr:  domain.ErrNotFound,
 			wantErr: domain.ErrNotFound,
 		},
 		{
 			name:    "failure: already approved",
+			actor:   "alice",
 			status:  domain.Approved,
 			wantErr: domain.ErrInvalidState,
 		},
 		{
 			name:    "failure: cannot save",
+			actor:   "alice",
 			status:  domain.Pending,
 			saveErr: errSave,
 			wantErr: errSave,
@@ -769,6 +886,11 @@ func TestCancelRequest(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, tc.actor)
+				}
+
 				now := time.Now()
 				requests := mock_domain.NewMockRequestRepository(gomock.NewController(t))
 				original := domain.TransactionRequest{
@@ -784,9 +906,11 @@ func TestCancelRequest(t *testing.T) {
 					current = new(original)
 				}
 
-				requests.EXPECT().
-					GetByID(t.Context(), id).
-					Return(current, tc.getErr)
+				if !tc.missingUser {
+					requests.EXPECT().
+						GetByID(ctx, id).
+						Return(current, tc.getErr)
+				}
 
 				if tc.wantErr == nil || tc.saveErr != nil {
 					next := original
@@ -795,12 +919,12 @@ func TestCancelRequest(t *testing.T) {
 					next.DecidedBy = "alice"
 
 					requests.EXPECT().
-						Save(t.Context(), &next).
+						Save(ctx, &next).
 						Return(tc.saveErr)
 				}
 
-				u := usecase.NewTransactionUseCase(nil, requests, nil)
-				err := u.CancelRequest(t.Context(), "alice", id)
+				u := usecase.NewTransactionUseCase(nil, requests, nil, nil)
+				err := u.CancelRequest(ctx, id)
 
 				require.ErrorIs(t, err, tc.wantErr)
 				if current != nil {
@@ -816,28 +940,45 @@ func TestReturn(t *testing.T) {
 	errSave := errors.New("save failed")
 
 	tests := []struct {
-		name    string
-		status  domain.TransactionStatus
-		getErr  error
-		saveErr error
-		wantErr error
+		name        string
+		missingUser bool
+		actor       string
+		status      domain.TransactionStatus
+		getErr      error
+		saveErr     error
+		wantErr     error
 	}{
 		{
+			name:        "failure: missing user ID",
+			missingUser: true,
+			wantErr:     domain.ErrForbidden,
+		},
+		{
+			name:    "failure: another user",
+			actor:   "bob",
+			status:  domain.Borrowed,
+			wantErr: domain.ErrForbidden,
+		},
+		{
 			name:   "success: return overdue loan",
+			actor:  "alice",
 			status: domain.Borrowed,
 		},
 		{
 			name:    "failure: not found",
+			actor:   "alice",
 			getErr:  domain.ErrNotFound,
 			wantErr: domain.ErrNotFound,
 		},
 		{
 			name:    "failure: already returned",
+			actor:   "alice",
 			status:  domain.Returned,
 			wantErr: domain.ErrInvalidState,
 		},
 		{
 			name:    "failure: cannot save",
+			actor:   "alice",
 			status:  domain.Borrowed,
 			saveErr: errSave,
 			wantErr: errSave,
@@ -847,6 +988,11 @@ func TestReturn(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if !tc.missingUser {
+					ctx = auth.WithUserID(ctx, tc.actor)
+				}
+
 				now := time.Now()
 				transactions := mock_domain.NewMockTransactionRepository(gomock.NewController(t))
 				original := domain.Transaction{
@@ -862,9 +1008,11 @@ func TestReturn(t *testing.T) {
 					current = new(original)
 				}
 
-				transactions.EXPECT().
-					GetByID(t.Context(), id).
-					Return(current, tc.getErr)
+				if !tc.missingUser {
+					transactions.EXPECT().
+						GetByID(ctx, id).
+						Return(current, tc.getErr)
+				}
 
 				var want *domain.Transaction
 				if tc.wantErr == nil || tc.saveErr != nil {
@@ -874,15 +1022,15 @@ func TestReturn(t *testing.T) {
 					next.ReturnMessage = "返却しました"
 
 					transactions.EXPECT().
-						Save(t.Context(), &next).
+						Save(ctx, &next).
 						Return(tc.saveErr)
 					if tc.saveErr == nil {
 						want = &next
 					}
 				}
 
-				u := usecase.NewTransactionUseCase(nil, nil, transactions)
-				got, err := u.Return(t.Context(), id, "返却しました")
+				u := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
+				got, err := u.Return(ctx, id, "返却しました")
 
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Equal(t, want, got)
@@ -962,7 +1110,7 @@ func TestListTransactions(t *testing.T) {
 					Return(tc.want, tc.repoErr)
 			}
 
-			u := usecase.NewTransactionUseCase(nil, nil, transactions)
+			u := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
 			got, err := u.ListTransactions(t.Context(), tc.itemID)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -1139,7 +1287,7 @@ func TestListBorrowRequests(t *testing.T) {
 					Return(tc.want, tc.repoErr)
 			}
 
-			u := usecase.NewTransactionUseCase(nil, requests, nil)
+			u := usecase.NewTransactionUseCase(nil, requests, nil, nil)
 			got, err := u.ListBorrowRequests(t.Context(), tc.query)
 
 			require.ErrorIs(t, err, tc.wantErr)
