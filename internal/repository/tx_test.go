@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 	"github.com/traPtitech/booQ-v3/internal/usecase"
 )
@@ -384,7 +385,11 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 			owners := NewOwnershipRepository(db)
 			loans := NewTransactionRepository(db)
 			requests := NewRequestRepository(db)
-			ownershipUC := usecase.NewOwnershipUseCase(owners, NewTxManager(db, newOwnershipRepositoriesForTest))
+			ownershipUC := usecase.NewOwnershipUseCase(
+				owners,
+				NewTxManager(db, newOwnershipRepositoriesForTest),
+				usecase.NewAuthorizer(NewGroupRepository(db)),
+			)
 			lending := usecase.NewTransactionUseCase(manager, requests, loans)
 			due := time.Now().Add(time.Hour)
 
@@ -410,7 +415,8 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 					change <- items.DeleteItem(ctx, key.ItemID)
 					return
 				}
-				_, err := ownershipUC.UpdateOwnership(ctx, key, next)
+				ownerCtx := auth.WithUserID(ctx, key.OwnerID)
+				_, err := ownershipUC.UpdateOwnership(ownerCtx, key, next)
 				change <- err
 			}()
 			go func() {
