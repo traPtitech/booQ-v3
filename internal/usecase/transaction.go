@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 )
 
@@ -19,7 +20,6 @@ type TransactionUseCase interface {
 	Borrow(
 		ctx context.Context,
 		key domain.OwnershipKey,
-		borrowerID string,
 		quantity int,
 		purpose string,
 		dueAt time.Time,
@@ -30,7 +30,6 @@ type TransactionUseCase interface {
 	RequestBorrow(
 		ctx context.Context,
 		key domain.OwnershipKey,
-		borrowerID string,
 		quantity int,
 		purpose string,
 		dueAt time.Time,
@@ -41,9 +40,9 @@ type TransactionUseCase interface {
 	Return(ctx context.Context, id uuid.UUID, message string) (*domain.Transaction, error)
 
 	// 申請あり
-	ApproveRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.Transaction, error)
-	RejectRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.TransactionRequest, error)
-	CancelRequest(ctx context.Context, actor string, id uuid.UUID) error
+	ApproveRequest(ctx context.Context, id uuid.UUID, message string) (*domain.Transaction, error)
+	RejectRequest(ctx context.Context, id uuid.UUID, message string) (*domain.TransactionRequest, error)
+	CancelRequest(ctx context.Context, id uuid.UUID) error
 
 	ListTransactions(ctx context.Context, itemID *int) ([]*domain.Transaction, error)
 	ListBorrowRequests(ctx context.Context, query domain.TransactionRequestQuery) ([]*domain.TransactionRequest, error)
@@ -53,29 +52,36 @@ type transactionUseCase struct {
 	txManager       domain.TxManager[LendingRepositories]
 	requestRepo     domain.RequestRepository
 	transactionRepo domain.TransactionRepository
+	authorizer      Authorizer
 }
 
 func NewTransactionUseCase(
 	txManager domain.TxManager[LendingRepositories],
 	requestRepo domain.RequestRepository,
 	transactionRepo domain.TransactionRepository,
+	authorizer Authorizer,
 ) TransactionUseCase {
 	return &transactionUseCase{
 		txManager:       txManager,
 		requestRepo:     requestRepo,
 		transactionRepo: transactionRepo,
+		authorizer:      authorizer,
 	}
 }
 
 func (u *transactionUseCase) Borrow(
 	ctx context.Context,
 	key domain.OwnershipKey,
-	borrowerID string,
 	quantity int,
 	purpose string,
 	dueAt time.Time,
 	borrowInClubRoom bool,
 ) (*domain.Transaction, error) {
+	borrowerID, ok := auth.GetUserID(ctx)
+	if !ok || borrowerID == "" {
+		return nil, domain.ErrForbidden
+	}
+
 	var created *domain.Transaction
 
 	err := u.txManager.WithinTx(ctx, func(repos LendingRepositories) error {
@@ -123,12 +129,16 @@ func (u *transactionUseCase) Borrow(
 func (u *transactionUseCase) RequestBorrow(
 	ctx context.Context,
 	key domain.OwnershipKey,
-	borrowerID string,
 	quantity int,
 	purpose string,
 	dueAt time.Time,
 	borrowInClubRoom bool,
 ) (*domain.TransactionRequest, error) {
+	borrowerID, ok := auth.GetUserID(ctx)
+	if !ok || borrowerID == "" {
+		return nil, domain.ErrForbidden
+	}
+
 	var created *domain.TransactionRequest
 
 	err := u.txManager.WithinTx(ctx, func(repos LendingRepositories) error {
@@ -169,9 +179,18 @@ func (u *transactionUseCase) RequestBorrow(
 	return created, nil
 }
 
-func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.Transaction, error) {
+func (u *transactionUseCase) ApproveRequest(ctx context.Context, id uuid.UUID, message string) (*domain.Transaction, error) {
+	actor, ok := auth.GetUserID(ctx)
+	if !ok || actor == "" {
+		return nil, domain.ErrForbidden
+	}
+
 	request, err := u.requestRepo.GetByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := u.authorizer.RequireOwner(ctx, request.OwnershipKey.Owner()); err != nil {
 		return nil, err
 	}
 
@@ -219,9 +238,18 @@ func (u *transactionUseCase) ApproveRequest(ctx context.Context, actor string, i
 	return created, nil
 }
 
-func (u *transactionUseCase) RejectRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.TransactionRequest, error) {
+func (u *transactionUseCase) RejectRequest(ctx context.Context, id uuid.UUID, message string) (*domain.TransactionRequest, error) {
+	actor, ok := auth.GetUserID(ctx)
+	if !ok || actor == "" {
+		return nil, domain.ErrForbidden
+	}
+
 	request, err := u.requestRepo.GetByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := u.authorizer.RequireOwner(ctx, request.OwnershipKey.Owner()); err != nil {
 		return nil, err
 	}
 
@@ -237,10 +265,19 @@ func (u *transactionUseCase) RejectRequest(ctx context.Context, actor string, id
 	return &rejected, nil
 }
 
-func (u *transactionUseCase) CancelRequest(ctx context.Context, actor string, id uuid.UUID) error {
+func (u *transactionUseCase) CancelRequest(ctx context.Context, id uuid.UUID) error {
+	actor, ok := auth.GetUserID(ctx)
+	if !ok || actor == "" {
+		return domain.ErrForbidden
+	}
+
 	request, err := u.requestRepo.GetByID(ctx, id)
 	if err != nil {
 		return err
+	}
+
+	if actor != request.BorrowerID {
+		return domain.ErrForbidden
 	}
 
 	cancelled, err := request.Cancel(actor, time.Now())
@@ -252,9 +289,18 @@ func (u *transactionUseCase) CancelRequest(ctx context.Context, actor string, id
 }
 
 func (u *transactionUseCase) Return(ctx context.Context, id uuid.UUID, message string) (*domain.Transaction, error) {
+	actor, ok := auth.GetUserID(ctx)
+	if !ok || actor == "" {
+		return nil, domain.ErrForbidden
+	}
+
 	transaction, err := u.transactionRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+
+	if actor != transaction.BorrowerID {
+		return nil, domain.ErrForbidden
 	}
 
 	returned, err := transaction.Return(message, time.Now())

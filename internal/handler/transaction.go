@@ -105,7 +105,6 @@ func (h handler) PostBorrow(ctx echo.Context) error {
 	created, err := h.transactionUseCase.Borrow(
 		c,
 		key,
-		borrowerID,
 		*req.Quantity,
 		purpose,
 		*req.DueAt,
@@ -134,7 +133,7 @@ func (h handler) PostBorrowRequest(ctx echo.Context) error {
 	}
 
 	if req.BorrowerId != nil && *req.BorrowerId != borrowerID {
-		return echo.NewHTTPError(http.StatusForbidden)
+		return echo.NewHTTPError(http.StatusBadRequest, "borrowerIdがログインユーザーと一致しません")
 	}
 
 	if req.ItemId == nil {
@@ -167,7 +166,6 @@ func (h handler) PostBorrowRequest(ctx echo.Context) error {
 	created, err := h.transactionUseCase.RequestBorrow(
 		c,
 		key,
-		borrowerID,
 		*req.Quantity,
 		purpose,
 		*req.DueAt,
@@ -195,12 +193,7 @@ func (h handler) PostBorrowRequestApprove(ctx echo.Context, requestID uuid.UUID)
 	}
 
 	c := ctx.Request().Context()
-	actor, ok := auth.GetUserID(c)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized)
-	}
-
-	updated, err := h.transactionUseCase.ApproveRequest(c, actor, requestID, message)
+	updated, err := h.transactionUseCase.ApproveRequest(c, requestID, message)
 	if err != nil {
 		return transactionError(err)
 	}
@@ -220,12 +213,7 @@ func (h handler) PostBorrowRequestReject(ctx echo.Context, requestID uuid.UUID) 
 	}
 
 	c := ctx.Request().Context()
-	actor, ok := auth.GetUserID(c)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized)
-	}
-
-	updated, err := h.transactionUseCase.RejectRequest(c, actor, requestID, message)
+	updated, err := h.transactionUseCase.RejectRequest(c, requestID, message)
 	if err != nil {
 		return transactionError(err)
 	}
@@ -235,12 +223,7 @@ func (h handler) PostBorrowRequestReject(ctx echo.Context, requestID uuid.UUID) 
 
 func (h handler) PostBorrowRequestCancel(ctx echo.Context, requestID uuid.UUID) error {
 	c := ctx.Request().Context()
-	actor, ok := auth.GetUserID(c)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized)
-	}
-
-	err := h.transactionUseCase.CancelRequest(c, actor, requestID)
+	err := h.transactionUseCase.CancelRequest(c, requestID)
 	if err != nil {
 		return transactionError(err)
 	}
@@ -270,6 +253,8 @@ func (h handler) PostReturn(ctx echo.Context, transactionID uuid.UUID) error {
 
 func transactionError(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrForbidden):
+		return echo.NewHTTPError(http.StatusForbidden, "操作する権限がありません").SetInternal(err)
 	case errors.Is(err, domain.ErrNotFound):
 		return echo.NewHTTPError(http.StatusNotFound).SetInternal(err)
 	case errors.Is(err, domain.ErrInvalidItemID):
