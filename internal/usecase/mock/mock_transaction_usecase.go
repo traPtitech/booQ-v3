@@ -44,47 +44,47 @@ func (m *MockTransactionUseCase) EXPECT() *MockTransactionUseCaseMockRecorder {
 }
 
 // ApproveRequest mocks base method.
-func (m *MockTransactionUseCase) ApproveRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.Transaction, error) {
+func (m *MockTransactionUseCase) ApproveRequest(ctx context.Context, id uuid.UUID, message string) (*domain.Transaction, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ApproveRequest", ctx, actor, id, message)
+	ret := m.ctrl.Call(m, "ApproveRequest", ctx, id, message)
 	ret0, _ := ret[0].(*domain.Transaction)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ApproveRequest indicates an expected call of ApproveRequest.
-func (mr *MockTransactionUseCaseMockRecorder) ApproveRequest(ctx, actor, id, message any) *gomock.Call {
+func (mr *MockTransactionUseCaseMockRecorder) ApproveRequest(ctx, id, message any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApproveRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).ApproveRequest), ctx, actor, id, message)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApproveRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).ApproveRequest), ctx, id, message)
 }
 
 // Borrow mocks base method.
-func (m *MockTransactionUseCase) Borrow(ctx context.Context, key domain.OwnershipKey, borrowerID string, quantity int, purpose string, dueAt time.Time, borrowInClubRoom bool) (*domain.Transaction, error) {
+func (m *MockTransactionUseCase) Borrow(ctx context.Context, key domain.OwnershipKey, quantity int, purpose string, dueAt time.Time, borrowInClubRoom bool) (*domain.Transaction, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Borrow", ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom)
+	ret := m.ctrl.Call(m, "Borrow", ctx, key, quantity, purpose, dueAt, borrowInClubRoom)
 	ret0, _ := ret[0].(*domain.Transaction)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Borrow indicates an expected call of Borrow.
-func (mr *MockTransactionUseCaseMockRecorder) Borrow(ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom any) *gomock.Call {
+func (mr *MockTransactionUseCaseMockRecorder) Borrow(ctx, key, quantity, purpose, dueAt, borrowInClubRoom any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Borrow", reflect.TypeOf((*MockTransactionUseCase)(nil).Borrow), ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Borrow", reflect.TypeOf((*MockTransactionUseCase)(nil).Borrow), ctx, key, quantity, purpose, dueAt, borrowInClubRoom)
 }
 
 // CancelRequest mocks base method.
-func (m *MockTransactionUseCase) CancelRequest(ctx context.Context, actor string, id uuid.UUID) error {
+func (m *MockTransactionUseCase) CancelRequest(ctx context.Context, id uuid.UUID) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CancelRequest", ctx, actor, id)
+	ret := m.ctrl.Call(m, "CancelRequest", ctx, id)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // CancelRequest indicates an expected call of CancelRequest.
-func (mr *MockTransactionUseCaseMockRecorder) CancelRequest(ctx, actor, id any) *gomock.Call {
+func (mr *MockTransactionUseCaseMockRecorder) CancelRequest(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CancelRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).CancelRequest), ctx, actor, id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CancelRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).CancelRequest), ctx, id)
 }
 
 // ListBorrowRequests mocks base method.
@@ -118,33 +118,33 @@ func (mr *MockTransactionUseCaseMockRecorder) ListTransactions(ctx, itemID any) 
 }
 
 // RejectRequest mocks base method.
-func (m *MockTransactionUseCase) RejectRequest(ctx context.Context, actor string, id uuid.UUID, message string) (*domain.TransactionRequest, error) {
+func (m *MockTransactionUseCase) RejectRequest(ctx context.Context, id uuid.UUID, message string) (*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RejectRequest", ctx, actor, id, message)
+	ret := m.ctrl.Call(m, "RejectRequest", ctx, id, message)
 	ret0, _ := ret[0].(*domain.TransactionRequest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // RejectRequest indicates an expected call of RejectRequest.
-func (mr *MockTransactionUseCaseMockRecorder) RejectRequest(ctx, actor, id, message any) *gomock.Call {
+func (mr *MockTransactionUseCaseMockRecorder) RejectRequest(ctx, id, message any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).RejectRequest), ctx, actor, id, message)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectRequest", reflect.TypeOf((*MockTransactionUseCase)(nil).RejectRequest), ctx, id, message)
 }
 
 // RequestBorrow mocks base method.
-func (m *MockTransactionUseCase) RequestBorrow(ctx context.Context, key domain.OwnershipKey, borrowerID string, quantity int, purpose string, dueAt time.Time, borrowInClubRoom bool) (*domain.TransactionRequest, error) {
+func (m *MockTransactionUseCase) RequestBorrow(ctx context.Context, key domain.OwnershipKey, quantity int, purpose string, dueAt time.Time, borrowInClubRoom bool) (*domain.TransactionRequest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RequestBorrow", ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom)
+	ret := m.ctrl.Call(m, "RequestBorrow", ctx, key, quantity, purpose, dueAt, borrowInClubRoom)
 	ret0, _ := ret[0].(*domain.TransactionRequest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // RequestBorrow indicates an expected call of RequestBorrow.
-func (mr *MockTransactionUseCaseMockRecorder) RequestBorrow(ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom any) *gomock.Call {
+func (mr *MockTransactionUseCaseMockRecorder) RequestBorrow(ctx, key, quantity, purpose, dueAt, borrowInClubRoom any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RequestBorrow", reflect.TypeOf((*MockTransactionUseCase)(nil).RequestBorrow), ctx, key, borrowerID, quantity, purpose, dueAt, borrowInClubRoom)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RequestBorrow", reflect.TypeOf((*MockTransactionUseCase)(nil).RequestBorrow), ctx, key, quantity, purpose, dueAt, borrowInClubRoom)
 }
 
 // Return mocks base method.

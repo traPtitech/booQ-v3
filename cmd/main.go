@@ -96,6 +96,7 @@ func main() {
 		lendingTxManager,
 		repository.NewRequestRepository(db),
 		repository.NewTransactionRepository(db),
+		authorizer,
 	)
 
 	var fileUC usecase.FileUseCase

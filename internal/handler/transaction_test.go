@@ -122,7 +122,7 @@ func TestGetTransactions(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			uc := usecase.NewTransactionUseCase(nil, nil, transactions)
+			uc := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
 			h := handler.NewHandler(nil, nil, uc, nil)
 			openapi.RegisterHandlers(e, h)
 
@@ -249,7 +249,7 @@ func TestGetBorrowRequests(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			uc := usecase.NewTransactionUseCase(nil, requests, nil)
+			uc := usecase.NewTransactionUseCase(nil, requests, nil, nil)
 			h := handler.NewHandler(nil, nil, uc, nil)
 			openapi.RegisterHandlers(e, h)
 
@@ -492,7 +492,7 @@ func TestPostBorrow(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(manager, nil, transactions)
+				uc := usecase.NewTransactionUseCase(manager, nil, transactions, nil)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
@@ -592,8 +592,8 @@ func TestPostBorrowRequest(t *testing.T) {
 				"dueAt": "2030-01-01T00:00:00Z",
 				"borrowerId": "eve"
 			}`,
-			wantBody:   `{"message": "Forbidden"}`,
-			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "borrowerIdがログインユーザーと一致しません"}`,
+			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name:       "failure: invalid body",
@@ -740,7 +740,7 @@ func TestPostBorrowRequest(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(manager, requests, nil)
+				uc := usecase.NewTransactionUseCase(manager, requests, nil, nil)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
@@ -772,14 +772,20 @@ func TestPostBorrowRequest(t *testing.T) {
 func TestPostBorrowRequestApprove(t *testing.T) {
 	id := uuid.MustParse("123e4567-e89b-12d3-a456-426614174000")
 	path := fmt.Sprintf("/transaction-requests/%s/approve", id)
-	key := domain.OwnershipKey{
+	userKey := domain.OwnershipKey{
 		ItemID:    7,
 		OwnerKind: domain.OwnerUser,
 		OwnerID:   "bob",
 	}
 
 	tests := []struct {
-		name       string
+		name string
+
+		invalidInput bool
+		actor        string
+		group        *domain.Group
+		groupErr     error
+
 		path       string
 		body       string
 		message    string
@@ -789,7 +795,49 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 		wantStatus int
 	}{
 		{
+			name:       "failure: unrelated user",
+			actor:      "eve",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "success: group admin deciding own request",
+			actor:      "carol",
+			group:      &domain.Group{ID: "traP", AdminIDs: []string{"carol"}},
+			path:       path,
+			policy:     domain.ApprovalRequired,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "failure: borrower without owner permission",
+			actor:      "carol",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: not a group admin",
+			actor:      "alice",
+			group:      &domain.Group{ID: "traP", AdminIDs: []string{"bob"}},
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: missing group",
+			actor:      "alice",
+			groupErr:   domain.ErrNotFound,
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: group lookup failed",
+			actor:      "alice",
+			groupErr:   errors.New("group lookup failed"),
+			path:       path,
+			wantStatus: http.StatusInternalServerError,
+		},
+		{
 			name:       "success: approve with message",
+			actor:      "bob",
 			path:       path,
 			body:       `{"replyMessage":"確認しました"}`,
 			message:    "確認しました",
@@ -798,35 +846,43 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 		},
 		{
 			name:       "success: omitted message",
+			actor:      "bob",
 			path:       path,
 			policy:     domain.ApprovalRequired,
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "failure: invalid body",
-			path:       path,
-			body:       `{`,
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid body",
+			invalidInput: true,
+			actor:        "bob",
+			path:         path,
+			body:         `{`,
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
-			name:       "failure: invalid UUID",
-			path:       "/transaction-requests/invalid/approve",
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid UUID",
+			invalidInput: true,
+			actor:        "bob",
+			path:         "/transaction-requests/invalid/approve",
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
 			name:       "failure: not found",
+			actor:      "bob",
 			path:       path,
 			getErr:     domain.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:       "failure: policy changed",
+			actor:      "bob",
 			path:       path,
 			policy:     domain.Immediate,
 			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name:       "failure: concurrent update",
+			actor:      "bob",
 			path:       path,
 			policy:     domain.ApprovalRequired,
 			saveErr:    domain.ErrInvalidState,
@@ -838,12 +894,23 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctrl := gomock.NewController(t)
+				groups := mock_domain.NewMockGroupRepository(ctrl)
+				authorizer := usecase.NewAuthorizer(groups)
+				key := userKey
+				if tc.group != nil || tc.groupErr != nil {
+					key.OwnerKind = domain.OwnerGroup
+					key.OwnerID = "traP"
+					groups.EXPECT().
+						GetByID(gomock.Any(), key.OwnerID).
+						Return(tc.group, tc.groupErr)
+				}
+
 				manager := mock_domain.NewMockTxManager[usecase.LendingRepositories](ctrl)
 				ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 				transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
-				if tc.policy != "" || tc.getErr != nil {
+				if !tc.invalidInput {
 					current := &domain.TransactionRequest{
 						ID:           id,
 						OwnershipKey: key,
@@ -890,7 +957,7 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 						updated := *current
 						updated.Status = domain.Approved
 						updated.DecidedAt = new(time.Now())
-						updated.DecidedBy = "alice"
+						updated.DecidedBy = tc.actor
 						updated.ReplyMessage = tc.message
 
 						requests.EXPECT().
@@ -911,18 +978,21 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(manager, requests, transactions)
+				uc := usecase.NewTransactionUseCase(manager, requests, transactions, authorizer)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
-				req.Header.Set("X-Forwarded-User", "alice")
+				req.Header.Set("X-Forwarded-User", tc.actor)
 				req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 				rec := httptest.NewRecorder()
 				e.ServeHTTP(rec, req)
 
 				require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+				if tc.wantStatus == http.StatusForbidden {
+					assert.JSONEq(t, `{"message":"操作する権限がありません"}`, rec.Body.String())
+				}
 				if tc.wantStatus == http.StatusOK {
 					var got openapi.Transaction
 					require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
@@ -939,14 +1009,20 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 func TestPostBorrowRequestReject(t *testing.T) {
 	id := uuid.MustParse("123e4567-e89b-12d3-a456-426614174000")
 	path := fmt.Sprintf("/transaction-requests/%s/reject", id)
-	key := domain.OwnershipKey{
+	userKey := domain.OwnershipKey{
 		ItemID:    7,
 		OwnerKind: domain.OwnerUser,
 		OwnerID:   "bob",
 	}
 
 	tests := []struct {
-		name    string
+		name string
+
+		invalidInput bool
+		actor        string
+		group        *domain.Group
+		groupErr     error
+
 		path    string
 		body    string
 		message string
@@ -956,7 +1032,48 @@ func TestPostBorrowRequestReject(t *testing.T) {
 		wantStatus int
 	}{
 		{
+			name:       "failure: unrelated user",
+			actor:      "eve",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "success: group admin deciding own request",
+			actor:      "carol",
+			group:      &domain.Group{ID: "traP", AdminIDs: []string{"carol"}},
+			path:       path,
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "failure: borrower without owner permission",
+			actor:      "carol",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: not a group admin",
+			actor:      "alice",
+			group:      &domain.Group{ID: "traP", AdminIDs: []string{"bob"}},
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: missing group",
+			actor:      "alice",
+			groupErr:   domain.ErrNotFound,
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: group lookup failed",
+			actor:      "alice",
+			groupErr:   errors.New("group lookup failed"),
+			path:       path,
+			wantStatus: http.StatusInternalServerError,
+		},
+		{
 			name:       "success: reject with message",
+			actor:      "bob",
 			path:       path,
 			body:       `{"replyMessage":"確認しました"}`,
 			message:    "確認しました",
@@ -964,30 +1081,37 @@ func TestPostBorrowRequestReject(t *testing.T) {
 		},
 		{
 			name:       "success: omitted message",
+			actor:      "bob",
 			path:       path,
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "failure: invalid body",
-			path:       path,
-			body:       `{`,
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid body",
+			invalidInput: true,
+			actor:        "bob",
+			path:         path,
+			body:         `{`,
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
-			name:       "failure: invalid UUID",
-			path:       "/transaction-requests/invalid/reject",
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid UUID",
+			invalidInput: true,
+			actor:        "bob",
+			path:         "/transaction-requests/invalid/reject",
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
 			name:       "failure: not found",
+			actor:      "bob",
 			path:       path,
 			getErr:     domain.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 		},
 
 		{
-			name: "failure: concurrent update",
-			path: path,
+			name:  "failure: concurrent update",
+			actor: "bob",
+			path:  path,
 
 			saveErr:    domain.ErrInvalidState,
 			wantStatus: http.StatusBadRequest,
@@ -998,9 +1122,20 @@ func TestPostBorrowRequestReject(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctrl := gomock.NewController(t)
+				groups := mock_domain.NewMockGroupRepository(ctrl)
+				authorizer := usecase.NewAuthorizer(groups)
+				key := userKey
+				if tc.group != nil || tc.groupErr != nil {
+					key.OwnerKind = domain.OwnerGroup
+					key.OwnerID = "traP"
+					groups.EXPECT().
+						GetByID(gomock.Any(), key.OwnerID).
+						Return(tc.group, tc.groupErr)
+				}
+
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 
-				if tc.wantStatus == http.StatusOK || tc.getErr != nil || tc.saveErr != nil {
+				if !tc.invalidInput {
 					current := &domain.TransactionRequest{
 						ID:           id,
 						OwnershipKey: key,
@@ -1021,7 +1156,7 @@ func TestPostBorrowRequestReject(t *testing.T) {
 						updated := *current
 						updated.Status = domain.Rejected
 						updated.DecidedAt = new(time.Now())
-						updated.DecidedBy = "alice"
+						updated.DecidedBy = tc.actor
 						updated.ReplyMessage = tc.message
 
 						requests.EXPECT().
@@ -1033,18 +1168,21 @@ func TestPostBorrowRequestReject(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(nil, requests, nil)
+				uc := usecase.NewTransactionUseCase(nil, requests, nil, authorizer)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
-				req.Header.Set("X-Forwarded-User", "alice")
+				req.Header.Set("X-Forwarded-User", tc.actor)
 				req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 				rec := httptest.NewRecorder()
 				e.ServeHTTP(rec, req)
 
 				require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+				if tc.wantStatus == http.StatusForbidden {
+					assert.JSONEq(t, `{"message":"操作する権限がありません"}`, rec.Body.String())
+				}
 				if tc.wantStatus == http.StatusOK {
 					var got openapi.TransactionRequest
 					require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
@@ -1069,6 +1207,10 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 
 	tests := []struct {
 		name string
+
+		invalidInput bool
+		actor        string
+
 		path string
 
 		getErr  error
@@ -1077,26 +1219,43 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 		wantStatus int
 	}{
 		{
+			name:       "failure: unrelated user",
+			actor:      "eve",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: owner is not the borrower",
+			actor:      "bob",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
 			name:       "success: cancel",
+			actor:      "carol",
 			path:       path,
 			wantStatus: http.StatusOK,
 		},
 
 		{
-			name:       "failure: invalid UUID",
-			path:       "/transaction-requests/invalid/cancel",
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid UUID",
+			invalidInput: true,
+			actor:        "carol",
+			path:         "/transaction-requests/invalid/cancel",
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
 			name:       "failure: not found",
+			actor:      "carol",
 			path:       path,
 			getErr:     domain.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 		},
 
 		{
-			name: "failure: concurrent update",
-			path: path,
+			name:  "failure: concurrent update",
+			actor: "carol",
+			path:  path,
 
 			saveErr:    domain.ErrInvalidState,
 			wantStatus: http.StatusBadRequest,
@@ -1109,7 +1268,7 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 				ctrl := gomock.NewController(t)
 				requests := mock_domain.NewMockRequestRepository(ctrl)
 
-				if tc.wantStatus == http.StatusOK || tc.getErr != nil || tc.saveErr != nil {
+				if !tc.invalidInput {
 					current := &domain.TransactionRequest{
 						ID:           id,
 						OwnershipKey: key,
@@ -1130,7 +1289,7 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 						updated := *current
 						updated.Status = domain.Cancelled
 						updated.DecidedAt = new(time.Now())
-						updated.DecidedBy = "alice"
+						updated.DecidedBy = tc.actor
 
 						requests.EXPECT().
 							Save(gomock.Any(), &updated).
@@ -1141,18 +1300,21 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(nil, requests, nil)
+				uc := usecase.NewTransactionUseCase(nil, requests, nil, nil)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, nil)
-				req.Header.Set("X-Forwarded-User", "alice")
+				req.Header.Set("X-Forwarded-User", tc.actor)
 				req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 				rec := httptest.NewRecorder()
 				e.ServeHTTP(rec, req)
 
 				require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+				if tc.wantStatus == http.StatusForbidden {
+					assert.JSONEq(t, `{"message":"操作する権限がありません"}`, rec.Body.String())
+				}
 				if tc.wantStatus == http.StatusOK {
 					assert.Empty(t, rec.Body.String())
 				}
@@ -1171,7 +1333,11 @@ func TestPostReturn(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
+		name string
+
+		invalidInput bool
+		actor        string
+
 		path    string
 		body    string
 		message string
@@ -1181,7 +1347,20 @@ func TestPostReturn(t *testing.T) {
 		wantStatus int
 	}{
 		{
+			name:       "failure: unrelated user",
+			actor:      "eve",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "failure: owner is not the borrower",
+			actor:      "bob",
+			path:       path,
+			wantStatus: http.StatusForbidden,
+		},
+		{
 			name:       "success: return with message",
+			actor:      "carol",
 			path:       path,
 			body:       `{"returnMessage":"確認しました"}`,
 			message:    "確認しました",
@@ -1189,30 +1368,37 @@ func TestPostReturn(t *testing.T) {
 		},
 		{
 			name:       "success: omitted message",
+			actor:      "carol",
 			path:       path,
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "failure: invalid body",
-			path:       path,
-			body:       `{`,
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid body",
+			invalidInput: true,
+			actor:        "carol",
+			path:         path,
+			body:         `{`,
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
-			name:       "failure: invalid UUID",
-			path:       "/transactions/invalid/return",
-			wantStatus: http.StatusBadRequest,
+			name:         "failure: invalid UUID",
+			invalidInput: true,
+			actor:        "carol",
+			path:         "/transactions/invalid/return",
+			wantStatus:   http.StatusBadRequest,
 		},
 		{
 			name:       "failure: not found",
+			actor:      "carol",
 			path:       path,
 			getErr:     domain.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 		},
 
 		{
-			name: "failure: concurrent update",
-			path: path,
+			name:  "failure: concurrent update",
+			actor: "carol",
+			path:  path,
 
 			saveErr:    domain.ErrInvalidState,
 			wantStatus: http.StatusBadRequest,
@@ -1225,7 +1411,7 @@ func TestPostReturn(t *testing.T) {
 				ctrl := gomock.NewController(t)
 				transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
-				if tc.wantStatus == http.StatusOK || tc.getErr != nil || tc.saveErr != nil {
+				if !tc.invalidInput {
 					current := &domain.Transaction{
 						ID:           id,
 						OwnershipKey: key,
@@ -1257,18 +1443,21 @@ func TestPostReturn(t *testing.T) {
 				e := echo.New()
 				e.Use(middleware.AuthMiddleware)
 
-				uc := usecase.NewTransactionUseCase(nil, nil, transactions)
+				uc := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
 				h := handler.NewHandler(nil, nil, uc, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
-				req.Header.Set("X-Forwarded-User", "alice")
+				req.Header.Set("X-Forwarded-User", tc.actor)
 				req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 				rec := httptest.NewRecorder()
 				e.ServeHTTP(rec, req)
 
 				require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+				if tc.wantStatus == http.StatusForbidden {
+					assert.JSONEq(t, `{"message":"操作する権限がありません"}`, rec.Body.String())
+				}
 				if tc.wantStatus == http.StatusOK {
 					var got openapi.Transaction
 					require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))

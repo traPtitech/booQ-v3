@@ -208,12 +208,19 @@ func TestConcurrentBorrow(t *testing.T) {
 			}
 			requests := NewRequestRepository(db)
 			loans := NewTransactionRepository(db)
-			uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), requests, loans)
+			borrowerCtx := auth.WithUserID(ctx, "bob")
+			ownerCtx := auth.WithUserID(ctx, "alice")
+			uc := usecase.NewTransactionUseCase(
+				NewTxManager(db, newLendingRepositoriesForTest),
+				requests,
+				loans,
+				usecase.NewAuthorizer(NewGroupRepository(db)),
+			)
 			due := time.Now().Add(time.Hour)
 			var ids [2]uuid.UUID
 			if tc.policy == domain.ApprovalRequired {
 				for i := range ids {
-					request, err := uc.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+					request, err := uc.RequestBorrow(borrowerCtx, key, 1, "読書", due, false)
 					require.NoError(t, err)
 					ids[i] = request.ID
 				}
@@ -226,9 +233,9 @@ func TestConcurrentBorrow(t *testing.T) {
 					<-start
 					var err error
 					if tc.policy == domain.ApprovalRequired {
-						_, err = uc.ApproveRequest(ctx, "alice", id, "")
+						_, err = uc.ApproveRequest(ownerCtx, id, "")
 					} else {
-						_, err = uc.Borrow(ctx, key, "bob", 1, "読書", due, false)
+						_, err = uc.Borrow(borrowerCtx, key, 1, "読書", due, false)
 					}
 					results <- err
 				}()
@@ -270,22 +277,35 @@ func TestConcurrentRequestDecision(t *testing.T) {
 		OwnerKind: domain.OwnerGroup,
 		OwnerID:   "alice",
 	}
+	_, err = NewGroupRepository(db).Create(ctx, &domain.Group{
+		ID:       key.OwnerID,
+		AdminIDs: []string{"alice"},
+	})
+	require.NoError(t, err)
+
 	requests := NewRequestRepository(db)
 	loans := NewTransactionRepository(db)
-	uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), requests, loans)
-	request, err := uc.RequestBorrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+	borrowerCtx := auth.WithUserID(ctx, "bob")
+	ownerCtx := auth.WithUserID(ctx, "alice")
+	uc := usecase.NewTransactionUseCase(
+		NewTxManager(db, newLendingRepositoriesForTest),
+		requests,
+		loans,
+		usecase.NewAuthorizer(NewGroupRepository(db)),
+	)
+	request, err := uc.RequestBorrow(borrowerCtx, key, 1, "読書", time.Now().Add(time.Hour), false)
 	require.NoError(t, err)
 
 	actions := map[domain.RequestStatus]func() error{
 		domain.Approved: func() error {
-			_, err := uc.ApproveRequest(ctx, "alice", request.ID, "")
+			_, err := uc.ApproveRequest(ownerCtx, request.ID, "")
 			return err
 		},
 		domain.Cancelled: func() error {
-			return uc.CancelRequest(ctx, "bob", request.ID)
+			return uc.CancelRequest(borrowerCtx, request.ID)
 		},
 		domain.Rejected: func() error {
-			_, err := uc.RejectRequest(ctx, "alice", request.ID, "不可")
+			_, err := uc.RejectRequest(ownerCtx, request.ID, "不可")
 			return err
 		},
 	}
@@ -390,7 +410,14 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 				NewTxManager(db, newOwnershipRepositoriesForTest),
 				usecase.NewAuthorizer(NewGroupRepository(db)),
 			)
-			lending := usecase.NewTransactionUseCase(manager, requests, loans)
+			borrowerCtx := auth.WithUserID(ctx, "bob")
+			ownerCtx := auth.WithUserID(ctx, "alice")
+			lending := usecase.NewTransactionUseCase(
+				manager,
+				requests,
+				loans,
+				usecase.NewAuthorizer(NewGroupRepository(db)),
+			)
 			due := time.Now().Add(time.Hour)
 
 			next := domain.Ownership{Key: key, Policy: tc.policy, Quantity: 0}
@@ -401,7 +428,7 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 
 			var requestID uuid.UUID
 			if tc.policy == domain.ApprovalRequired && !tc.changePolicy && !tc.deleteItem {
-				request, err := lending.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+				request, err := lending.RequestBorrow(borrowerCtx, key, 1, "読書", due, false)
 				require.NoError(t, err)
 				requestID = request.ID
 			}
@@ -415,7 +442,6 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 					change <- items.DeleteItem(ctx, key.ItemID)
 					return
 				}
-				ownerCtx := auth.WithUserID(ctx, key.OwnerID)
 				_, err := ownershipUC.UpdateOwnership(ownerCtx, key, next)
 				change <- err
 			}()
@@ -424,11 +450,11 @@ func TestConcurrentOwnershipChange(t *testing.T) {
 				var err error
 				switch {
 				case requestID != uuid.Nil:
-					_, err = lending.ApproveRequest(ctx, "alice", requestID, "")
+					_, err = lending.ApproveRequest(ownerCtx, requestID, "")
 				case tc.policy == domain.ApprovalRequired:
-					_, err = lending.RequestBorrow(ctx, key, "bob", 1, "読書", due, false)
+					_, err = lending.RequestBorrow(borrowerCtx, key, 1, "読書", due, false)
 				default:
-					_, err = lending.Borrow(ctx, key, "bob", 1, "読書", due, false)
+					_, err = lending.Borrow(borrowerCtx, key, 1, "読書", due, false)
 				}
 				borrow <- err
 			}()
@@ -504,8 +530,14 @@ func TestConcurrentReturn(t *testing.T) {
 		OwnerID:   "alice",
 	}
 	loans := NewTransactionRepository(db)
-	uc := usecase.NewTransactionUseCase(NewTxManager(db, newLendingRepositoriesForTest), NewRequestRepository(db), loans)
-	loan, err := uc.Borrow(ctx, key, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+	borrowerCtx := auth.WithUserID(ctx, "bob")
+	uc := usecase.NewTransactionUseCase(
+		NewTxManager(db, newLendingRepositoriesForTest),
+		NewRequestRepository(db),
+		loans,
+		usecase.NewAuthorizer(NewGroupRepository(db)),
+	)
+	loan, err := uc.Borrow(borrowerCtx, key, 1, "読書", time.Now().Add(time.Hour), false)
 	require.NoError(t, err)
 
 	start := make(chan struct{})
@@ -513,7 +545,7 @@ func TestConcurrentReturn(t *testing.T) {
 	for range 2 {
 		go func() {
 			<-start
-			_, err := uc.Return(ctx, loan.ID, "返却")
+			_, err := uc.Return(borrowerCtx, loan.ID, "返却")
 			results <- err
 		}()
 	}
@@ -544,7 +576,13 @@ func TestConcurrentOwnershipLocks(t *testing.T) {
 
 	manager := NewTxManager(db, newLendingRepositoriesForTest)
 	loans := NewTransactionRepository(db)
-	uc := usecase.NewTransactionUseCase(manager, NewRequestRepository(db), loans)
+	borrowerCtx := auth.WithUserID(ctx, "bob")
+	uc := usecase.NewTransactionUseCase(
+		manager,
+		NewRequestRepository(db),
+		loans,
+		usecase.NewAuthorizer(NewGroupRepository(db)),
+	)
 	key := domain.OwnershipKey{
 		ItemID:    1,
 		OwnerKind: domain.OwnerUser,
@@ -561,7 +599,7 @@ func TestConcurrentOwnershipLocks(t *testing.T) {
 
 		result := make(chan error, 1)
 		go func() {
-			_, err := uc.Borrow(ctx, other, "bob", 1, "読書", time.Now().Add(time.Hour), false)
+			_, err := uc.Borrow(borrowerCtx, other, 1, "読書", time.Now().Add(time.Hour), false)
 			result <- err
 		}()
 		return <-result
