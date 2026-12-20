@@ -5,6 +5,8 @@ import "errors"
 var (
 	ErrNotFound                 = errors.New("not found")
 	ErrForbidden                = errors.New("forbidden")
+	ErrGroupAlreadyExists       = errors.New("group already exists")
+	ErrGroupAdminAlreadyExists  = errors.New("group admin already exists")
 	ErrInvalidItemID            = errors.New("invalid item ID")
 	ErrOwnerChangeNotAllowed    = errors.New("ownership transfer is not supported")
 	ErrOwnershipAlreadyExists   = errors.New("ownership already exists")
