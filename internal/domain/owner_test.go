@@ -55,3 +55,54 @@ func TestParseOwnerKind(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupIsAdmin(t *testing.T) {
+	tests := []struct {
+		name     string
+		adminIDs []string
+		userID   string
+		want     bool
+	}{
+		{
+			name:     "success: only admin",
+			adminIDs: []string{"alice"},
+			userID:   "alice",
+			want:     true,
+		},
+		{
+			name:     "success: one of multiple admins",
+			adminIDs: []string{"alice", "bob"},
+			userID:   "bob",
+			want:     true,
+		},
+		{
+			name:     "success: not an admin",
+			adminIDs: []string{"alice", "bob"},
+			userID:   "carol",
+			want:     false,
+		},
+		{
+			name:     "success: empty admin list",
+			adminIDs: []string{},
+			userID:   "alice",
+			want:     false,
+		},
+		{
+			name:     "success: nil admin list",
+			adminIDs: nil,
+			userID:   "alice",
+			want:     false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			group := domain.Group{
+				ID:       "traP",
+				AdminIDs: tc.adminIDs,
+			}
+
+			assert.Equal(t, tc.want, group.IsAdmin(tc.userID))
+		})
+	}
+}

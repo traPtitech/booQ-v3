@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 )
 
 func AuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
@@ -14,7 +15,7 @@ func AuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 
 		ctx := c.Request().Context()
-		ctx = WithUserID(ctx, userID)
+		ctx = auth.WithUserID(ctx, userID)
 
 		c.SetRequest(c.Request().WithContext(ctx))
 
