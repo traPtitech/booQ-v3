@@ -10,6 +10,7 @@ import (
 	"github.com/traPtitech/booQ-v3/internal/domain"
 	mock_domain "github.com/traPtitech/booQ-v3/internal/domain/mock"
 	"github.com/traPtitech/booQ-v3/internal/usecase"
+	mock_usecase "github.com/traPtitech/booQ-v3/internal/usecase/mock"
 	"go.uber.org/mock/gomock"
 )
 
@@ -67,14 +68,16 @@ func TestListOwnership(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			ownerships := mock_domain.NewMockOwnershipRepository(gomock.NewController(t))
+			ctrl := gomock.NewController(t)
+			authorizer := mock_usecase.NewMockAuthorizer(ctrl)
+			ownerships := mock_domain.NewMockOwnershipRepository(ctrl)
 			if tc.itemID > 0 {
 				ownerships.EXPECT().
 					ListByItemID(t.Context(), tc.itemID).
 					Return(tc.want, tc.repoErr)
 			}
 
-			u := usecase.NewOwnershipUseCase(ownerships, nil)
+			u := usecase.NewOwnershipUseCase(ownerships, nil, authorizer)
 			got, err := u.ListOwnership(t.Context(), tc.itemID)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -97,8 +100,11 @@ func TestCreateOwnership(t *testing.T) {
 	}
 	errCreate := errors.New("create failed")
 
+	errAuth := errors.New("authorization failed")
+
 	tests := []struct {
 		name      string
+		authErr   error
 		input     domain.Ownership
 		itemErr   error
 		createErr error
@@ -114,6 +120,18 @@ func TestCreateOwnership(t *testing.T) {
 			name:    "failure: invalid item ID",
 			input:   domain.Ownership{},
 			wantErr: domain.ErrInvalidItemID,
+		},
+		{
+			name:    "failure: forbidden",
+			input:   ownership,
+			authErr: domain.ErrForbidden,
+			wantErr: domain.ErrForbidden,
+		},
+		{
+			name:    "failure: authorization lookup failed",
+			input:   ownership,
+			authErr: errAuth,
+			wantErr: errAuth,
 		},
 		{
 			name:    "failure: missing item",
@@ -141,13 +159,22 @@ func TestCreateOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
+			authorizer := mock_usecase.NewMockAuthorizer(ctrl)
 			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
 			items := mock_domain.NewMockItemRepository(ctrl)
 			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 
+			var authorized *gomock.Call
 			if tc.input.Key.ItemID > 0 {
+				authorized = authorizer.EXPECT().
+					RequireOwner(t.Context(), tc.input.Key.Owner()).
+					Return(tc.authErr)
+			}
+
+			if authorized != nil && tc.authErr == nil {
 				manager.EXPECT().
 					WithinTx(t.Context(), gomock.Any()).
+					After(authorized).
 					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
 						return fn(usecase.OwnershipRepositories{Item: items, Ownership: ownerships})
 					})
@@ -170,7 +197,7 @@ func TestCreateOwnership(t *testing.T) {
 					Return(tc.want, tc.createErr)
 			}
 
-			u := usecase.NewOwnershipUseCase(nil, manager)
+			u := usecase.NewOwnershipUseCase(nil, manager, authorizer)
 			got, err := u.CreateOwnership(t.Context(), tc.input)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -196,8 +223,11 @@ func TestUpdateOwnership(t *testing.T) {
 	errSum := errors.New("sum failed")
 	errSave := errors.New("save failed")
 
+	errAuth := errors.New("authorization failed")
+
 	tests := []struct {
 		name       string
+		authErr    error
 		input      domain.Ownership
 		getErr     error
 		pending    *bool
@@ -240,6 +270,18 @@ func TestUpdateOwnership(t *testing.T) {
 				Policy:   domain.ApprovalRequired,
 				Memo:     "倉庫",
 			},
+		},
+		{
+			name:    "failure: forbidden",
+			input:   current,
+			authErr: domain.ErrForbidden,
+			wantErr: domain.ErrForbidden,
+		},
+		{
+			name:    "failure: authorization lookup failed",
+			input:   current,
+			authErr: errAuth,
+			wantErr: errAuth,
 		},
 		{
 			name: "failure: missing ownership",
@@ -354,17 +396,38 @@ func TestUpdateOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
+			authorizer := mock_usecase.NewMockAuthorizer(ctrl)
 			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
+			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
+
+			authorized := authorizer.EXPECT().
+				RequireOwner(t.Context(), key.Owner()).
+				Return(tc.authErr)
+
 			var original *domain.Ownership
-			if tc.getErr == nil {
-				original = new(current)
+			if tc.authErr == nil {
+				manager.EXPECT().
+					WithinTx(t.Context(), gomock.Any()).
+					After(authorized).
+					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
+						return fn(usecase.OwnershipRepositories{
+							Ownership:   ownerships,
+							Request:     requests,
+							Transaction: transactions,
+						})
+					})
+
+				if tc.getErr == nil {
+					original = new(current)
+				}
+
+				ownerships.EXPECT().
+					GetForUpdate(t.Context(), key).
+					Return(original, tc.getErr)
 			}
-			ownerships.EXPECT().
-				GetForUpdate(t.Context(), key).
-				Return(original, tc.getErr)
 
 			if tc.pending != nil {
 				requests.EXPECT().
@@ -384,19 +447,7 @@ func TestUpdateOwnership(t *testing.T) {
 					Return(tc.saveErr)
 			}
 
-			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
-			manager.EXPECT().
-				WithinTx(t.Context(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
-					return fn(usecase.OwnershipRepositories{
-						Ownership:   ownerships,
-						Request:     requests,
-						Transaction: transactions,
-					})
-
-				})
-
-			u := usecase.NewOwnershipUseCase(nil, manager)
+			u := usecase.NewOwnershipUseCase(nil, manager, authorizer)
 			got, err := u.UpdateOwnership(t.Context(), key, tc.input)
 
 			require.ErrorIs(t, err, tc.wantErr)
@@ -423,8 +474,11 @@ func TestDeleteOwnership(t *testing.T) {
 	errPending := errors.New("pending check failed")
 	errDelete := errors.New("delete failed")
 
+	errAuth := errors.New("authorization failed")
+
 	tests := []struct {
 		name       string
+		authErr    error
 		getErr     error
 		borrowed   *int
 		sumErr     error
@@ -442,6 +496,16 @@ func TestDeleteOwnership(t *testing.T) {
 			name:    "failure: missing ownership",
 			getErr:  domain.ErrNotFound,
 			wantErr: domain.ErrNotFound,
+		},
+		{
+			name:    "failure: forbidden",
+			authErr: domain.ErrForbidden,
+			wantErr: domain.ErrForbidden,
+		},
+		{
+			name:    "failure: authorization lookup failed",
+			authErr: errAuth,
+			wantErr: errAuth,
 		},
 		{
 			name:     "failure: active loan",
@@ -479,18 +543,37 @@ func TestDeleteOwnership(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
+			authorizer := mock_usecase.NewMockAuthorizer(ctrl)
 			ownerships := mock_domain.NewMockTxOwnershipRepository(ctrl)
 			requests := mock_domain.NewMockRequestRepository(ctrl)
 			transactions := mock_domain.NewMockTransactionRepository(ctrl)
 
-			if tc.getErr != nil {
+			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
+
+			authorized := authorizer.EXPECT().
+				RequireOwner(t.Context(), key.Owner()).
+				Return(tc.authErr)
+
+			if tc.authErr == nil {
+				manager.EXPECT().
+					WithinTx(t.Context(), gomock.Any()).
+					After(authorized).
+					DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
+						return fn(usecase.OwnershipRepositories{
+							Ownership:   ownerships,
+							Request:     requests,
+							Transaction: transactions,
+						})
+					})
+
+				var current *domain.Ownership
+				if tc.getErr == nil {
+					current = ownership
+				}
+
 				ownerships.EXPECT().
 					GetForUpdate(t.Context(), key).
-					Return(nil, tc.getErr)
-			} else {
-				ownerships.EXPECT().
-					GetForUpdate(t.Context(), key).
-					Return(ownership, nil)
+					Return(current, tc.getErr)
 			}
 
 			if tc.borrowed != nil {
@@ -511,19 +594,7 @@ func TestDeleteOwnership(t *testing.T) {
 					Return(tc.deleteErr)
 			}
 
-			manager := mock_domain.NewMockTxManager[usecase.OwnershipRepositories](ctrl)
-			manager.EXPECT().
-				WithinTx(t.Context(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, fn func(usecase.OwnershipRepositories) error) error {
-					return fn(usecase.OwnershipRepositories{
-						Ownership:   ownerships,
-						Request:     requests,
-						Transaction: transactions,
-					})
-
-				})
-
-			u := usecase.NewOwnershipUseCase(nil, manager)
+			u := usecase.NewOwnershipUseCase(nil, manager, authorizer)
 			err := u.DeleteOwnership(t.Context(), key)
 
 			require.ErrorIs(t, err, tc.wantErr)

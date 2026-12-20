@@ -63,6 +63,9 @@ func main() {
 	e.Use(echomiddleware.Recover())
 	e.Use(middleware.AuthMiddleware)
 
+	groupRepo := repository.NewGroupRepository(db)
+	authorizer := usecase.NewAuthorizer(groupRepo)
+
 	ownershipRepo := repository.NewOwnershipRepository(db)
 
 	itemTxManager := repository.NewTxManager(db, func(tx *sql.Tx) domain.ItemRepository {
@@ -87,7 +90,7 @@ func main() {
 	})
 
 	itemUC := usecase.NewItemUseCase(itemTxManager)
-	ownershipUC := usecase.NewOwnershipUseCase(ownershipRepo, ownershipTxManager)
+	ownershipUC := usecase.NewOwnershipUseCase(ownershipRepo, ownershipTxManager, authorizer)
 
 	transactionUC := usecase.NewTransactionUseCase(
 		lendingTxManager,

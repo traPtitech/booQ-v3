@@ -280,6 +280,8 @@ paths:
                 $ref: "#/components/schemas/ownership"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された物品は存在しません。"
     patch:
@@ -320,6 +322,8 @@ paths:
                 $ref: "#/components/schemas/ownership"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された物品は存在しません。"
     delete:
@@ -351,6 +355,8 @@ paths:
           description: "OK"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された物品は存在しません。"
   /transactions:

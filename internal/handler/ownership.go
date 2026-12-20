@@ -69,6 +69,8 @@ func (h handler) DeleteOwnership(ctx echo.Context, itemID int, params openapi.De
 
 func ownershipError(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrForbidden):
+		return echo.NewHTTPError(http.StatusForbidden, "操作する権限がありません").SetInternal(err)
 	case errors.Is(err, domain.ErrNotFound):
 		return echo.NewHTTPError(http.StatusNotFound).SetInternal(err)
 	case errors.Is(err, domain.ErrInvalidItemID):

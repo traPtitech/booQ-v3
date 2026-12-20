@@ -23,15 +23,18 @@ type OwnershipUseCase interface {
 type ownershipUseCase struct {
 	ownershipRepo domain.OwnershipRepository
 	txManager     domain.TxManager[OwnershipRepositories]
+	authorizer    Authorizer
 }
 
 func NewOwnershipUseCase(
 	ownershipRepo domain.OwnershipRepository,
 	txManager domain.TxManager[OwnershipRepositories],
+	authorizer Authorizer,
 ) OwnershipUseCase {
 	return &ownershipUseCase{
 		ownershipRepo: ownershipRepo,
 		txManager:     txManager,
+		authorizer:    authorizer,
 	}
 }
 
@@ -46,6 +49,10 @@ func (u *ownershipUseCase) ListOwnership(ctx context.Context, itemID int) ([]*do
 func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain.Ownership) (*domain.Ownership, error) {
 	if ownership.Key.ItemID <= 0 {
 		return nil, domain.ErrInvalidItemID
+	}
+
+	if err := u.authorizer.RequireOwner(ctx, ownership.Key.Owner()); err != nil {
+		return nil, err
 	}
 
 	var created *domain.Ownership
@@ -70,6 +77,10 @@ func (u *ownershipUseCase) CreateOwnership(ctx context.Context, ownership domain
 }
 
 func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.OwnershipKey, ownership domain.Ownership) (*domain.Ownership, error) {
+	if err := u.authorizer.RequireOwner(ctx, key.Owner()); err != nil {
+		return nil, err
+	}
+
 	var updated *domain.Ownership
 
 	err := u.txManager.WithinTx(ctx, func(repos OwnershipRepositories) error {
@@ -121,6 +132,10 @@ func (u *ownershipUseCase) UpdateOwnership(ctx context.Context, key domain.Owner
 }
 
 func (u *ownershipUseCase) DeleteOwnership(ctx context.Context, key domain.OwnershipKey) error {
+	if err := u.authorizer.RequireOwner(ctx, key.Owner()); err != nil {
+		return err
+	}
+
 	return u.txManager.WithinTx(ctx, func(repos OwnershipRepositories) error {
 		if _, err := repos.Ownership.GetForUpdate(ctx, key); err != nil {
 			return err

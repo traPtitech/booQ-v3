@@ -30,6 +30,8 @@ func TestPostOwnership(t *testing.T) {
 		name       string
 		path       string
 		body       string
+		group      *domain.Group
+		groupErr   error
 		setup      func(*mock_domain.MockItemRepository, *mock_domain.MockTxOwnershipRepository)
 		wantStatus int
 		wantBody   string
@@ -74,8 +76,9 @@ func TestPostOwnership(t *testing.T) {
 			}`,
 		},
 		{
-			name: "success: group with approval required",
-			path: "/items/7/ownerships",
+			name:  "success: group with approval required",
+			group: &domain.Group{ID: "traP", AdminIDs: []string{"alice"}},
+			path:  "/items/7/ownerships",
 			body: `{
 				"itemId": 7,
 				"ownerKind": "group",
@@ -118,6 +121,57 @@ func TestPostOwnership(t *testing.T) {
 				"policy": "approval_required",
 				"description": "倉庫"
 			}`,
+		},
+		{
+			name: "failure: another user",
+			path: "/items/7/ownerships",
+			body: `{
+				"ownerKind": "user",
+				"ownerId": "bob",
+				"quantity": 1,
+				"policy": "immediate"
+			}`,
+			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "操作する権限がありません"}`,
+		},
+		{
+			name: "failure: not a group admin",
+			path: "/items/7/ownerships",
+			body: `{
+				"ownerKind": "group",
+				"ownerId": "traP",
+				"quantity": 1,
+				"policy": "immediate"
+			}`,
+			group:      &domain.Group{ID: "traP", AdminIDs: []string{"bob"}},
+			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "操作する権限がありません"}`,
+		},
+		{
+			name: "failure: unknown group",
+			path: "/items/7/ownerships",
+			body: `{
+				"ownerKind": "group",
+				"ownerId": "traP",
+				"quantity": 1,
+				"policy": "immediate"
+			}`,
+			groupErr:   domain.ErrNotFound,
+			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "操作する権限がありません"}`,
+		},
+		{
+			name: "failure: group lookup failed",
+			path: "/items/7/ownerships",
+			body: `{
+				"ownerKind": "group",
+				"ownerId": "traP",
+				"quantity": 1,
+				"policy": "immediate"
+			}`,
+			groupErr:   errors.New("group lookup failed"),
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   `{"message": "Internal Server Error"}`,
 		},
 		{
 			name: "failure: duplicate ownership",
@@ -293,11 +347,20 @@ func TestPostOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager), nil, nil)
+			groups := mock_domain.NewMockGroupRepository(ctrl)
+			if tc.group != nil || tc.groupErr != nil {
+				groups.EXPECT().
+					GetByID(gomock.Any(), "traP").
+					Return(tc.group, tc.groupErr)
+			}
+
+			authorizer := usecase.NewAuthorizer(groups)
+			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
+			h := NewHandler(nil, ownershipUC, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
-			req.Header.Set("X-Forwarded-User", "test")
+			req.Header.Set("X-Forwarded-User", "alice")
 			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 			rec := httptest.NewRecorder()
@@ -427,6 +490,18 @@ func TestPatchOwnership(t *testing.T) {
 					Return(nil, domain.ErrNotFound)
 			},
 			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "failure: body owner cannot override query owner",
+			path: "/items/7/ownerships?ownerKind=user&ownerId=bob",
+			body: `{
+				"ownerKind": "user",
+				"ownerId": "alice",
+				"quantity": 1,
+				"policy": "immediate"
+			}`,
+			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "操作する権限がありません"}`,
 		},
 		{
 			name: "failure: owner change",
@@ -577,11 +652,14 @@ func TestPatchOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager), nil, nil)
+			groups := mock_domain.NewMockGroupRepository(ctrl)
+			authorizer := usecase.NewAuthorizer(groups)
+			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
+			h := NewHandler(nil, ownershipUC, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
-			req.Header.Set("X-Forwarded-User", "test")
+			req.Header.Set("X-Forwarded-User", "alice")
 			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 
 			rec := httptest.NewRecorder()
@@ -657,6 +735,13 @@ func TestDeleteOwnership(t *testing.T) {
 					Return(nil, domain.ErrNotFound)
 			},
 			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "failure: another user",
+			path: "/items/7/ownerships?ownerKind=user&ownerId=bob",
+
+			wantStatus: http.StatusForbidden,
+			wantBody:   `{"message": "操作する権限がありません"}`,
 		},
 		{
 			name: "failure: active loan",
@@ -771,11 +856,14 @@ func TestDeleteOwnership(t *testing.T) {
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
 
-			h := NewHandler(nil, usecase.NewOwnershipUseCase(nil, manager), nil, nil)
+			groups := mock_domain.NewMockGroupRepository(ctrl)
+			authorizer := usecase.NewAuthorizer(groups)
+			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
+			h := NewHandler(nil, ownershipUC, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
-			req.Header.Set("X-Forwarded-User", "test")
+			req.Header.Set("X-Forwarded-User", "alice")
 
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
