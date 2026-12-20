@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 )
 
 func TestAuthMiddleware(t *testing.T) {
@@ -40,7 +41,7 @@ func TestAuthMiddleware(t *testing.T) {
 			called := false
 			e.GET("/", func(c echo.Context) error {
 				called = true
-				userID, ok := GetUserID(c.Request().Context())
+				userID, ok := auth.GetUserID(c.Request().Context())
 				assert.True(t, ok)
 				assert.Equal(t, tc.userID, userID)
 				return c.NoContent(http.StatusNoContent)

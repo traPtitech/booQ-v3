@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/traPtitech/booQ-v3/internal/auth"
 	"github.com/traPtitech/booQ-v3/internal/domain"
 	"github.com/traPtitech/booQ-v3/internal/handler/openapi"
-	"github.com/traPtitech/booQ-v3/internal/middleware"
 )
 
 func (h handler) GetTransactions(ctx echo.Context, params openapi.GetTransactionsParams) error {
@@ -66,7 +66,7 @@ func (h handler) PostBorrow(ctx echo.Context) error {
 	}
 
 	c := ctx.Request().Context()
-	borrowerID, ok := middleware.GetUserID(c)
+	borrowerID, ok := auth.GetUserID(c)
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized)
 	}
@@ -128,7 +128,7 @@ func (h handler) PostBorrowRequest(ctx echo.Context) error {
 	}
 
 	c := ctx.Request().Context()
-	borrowerID, ok := middleware.GetUserID(c)
+	borrowerID, ok := auth.GetUserID(c)
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized)
 	}
@@ -195,7 +195,7 @@ func (h handler) PostBorrowRequestApprove(ctx echo.Context, requestID uuid.UUID)
 	}
 
 	c := ctx.Request().Context()
-	actor, ok := middleware.GetUserID(c)
+	actor, ok := auth.GetUserID(c)
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized)
 	}
@@ -220,7 +220,7 @@ func (h handler) PostBorrowRequestReject(ctx echo.Context, requestID uuid.UUID) 
 	}
 
 	c := ctx.Request().Context()
-	actor, ok := middleware.GetUserID(c)
+	actor, ok := auth.GetUserID(c)
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized)
 	}
@@ -235,7 +235,7 @@ func (h handler) PostBorrowRequestReject(ctx echo.Context, requestID uuid.UUID) 
 
 func (h handler) PostBorrowRequestCancel(ctx echo.Context, requestID uuid.UUID) error {
 	c := ctx.Request().Context()
-	actor, ok := middleware.GetUserID(c)
+	actor, ok := auth.GetUserID(c)
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized)
 	}
