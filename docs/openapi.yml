@@ -503,6 +503,8 @@ paths:
                 $ref: "#/components/schemas/transaction"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された貸出申請は存在しません。"
   /transaction-requests/{requestId}/reject:
@@ -537,6 +539,8 @@ paths:
                 $ref: "#/components/schemas/transactionRequest"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された貸出申請は存在しません。"
   /transaction-requests/{requestId}/cancel:
@@ -558,6 +562,8 @@ paths:
           description: "OK"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された貸出申請は存在しません。"
   /transactions/{transactionId}/return:
@@ -592,6 +598,8 @@ paths:
                 $ref: "#/components/schemas/transaction"
         "400":
           description: "リクエストが不正です。"
+        "403":
+          description: "操作する権限がありません。"
         "404":
           description: "指定された貸出は存在しません。"
   /files:
