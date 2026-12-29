@@ -237,17 +237,6 @@ func toDomainItemDetail(
 	return detail
 }
 
-func toDomainComment(row sqlc.Comment) *domain.Comment {
-	return &domain.Comment{
-		ID:        int(row.ID),
-		ItemID:    int(row.ItemID),
-		UserID:    row.UserID,
-		Text:      row.Text,
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
-	}
-}
-
 func toDomainLike(row sqlc.Like) *domain.Like {
 	return &domain.Like{
 		ItemID: int(row.ItemID),
