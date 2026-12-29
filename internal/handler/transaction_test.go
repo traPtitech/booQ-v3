@@ -123,7 +123,7 @@ func TestGetTransactions(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			uc := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
-			h := handler.NewHandler(nil, nil, uc, nil)
+			h := handler.NewHandler(nil, nil, uc, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
@@ -250,7 +250,7 @@ func TestGetBorrowRequests(t *testing.T) {
 			e.Use(middleware.AuthMiddleware)
 
 			uc := usecase.NewTransactionUseCase(nil, requests, nil, nil)
-			h := handler.NewHandler(nil, nil, uc, nil)
+			h := handler.NewHandler(nil, nil, uc, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
@@ -493,7 +493,7 @@ func TestPostBorrow(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(manager, nil, transactions, nil)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, "/transactions", strings.NewReader(tc.body))
@@ -741,7 +741,7 @@ func TestPostBorrowRequest(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(manager, requests, nil, nil)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, "/transaction-requests", strings.NewReader(tc.body))
@@ -979,7 +979,7 @@ func TestPostBorrowRequestApprove(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(manager, requests, transactions, authorizer)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
@@ -1169,7 +1169,7 @@ func TestPostBorrowRequestReject(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(nil, requests, nil, authorizer)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
@@ -1301,7 +1301,7 @@ func TestPostBorrowRequestCancel(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(nil, requests, nil, nil)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, nil)
@@ -1444,7 +1444,7 @@ func TestPostReturn(t *testing.T) {
 				e.Use(middleware.AuthMiddleware)
 
 				uc := usecase.NewTransactionUseCase(nil, nil, transactions, nil)
-				h := handler.NewHandler(nil, nil, uc, nil)
+				h := handler.NewHandler(nil, nil, uc, nil, nil)
 				openapi.RegisterHandlers(e, h)
 
 				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))

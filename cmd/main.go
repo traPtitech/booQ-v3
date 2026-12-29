@@ -104,7 +104,13 @@ func main() {
 		fileUC = usecase.NewFileUseCase(repository.NewFileRepository(db), newFileStorage())
 	}
 
-	h := handler.NewHandler(itemUC, ownershipUC, transactionUC, fileUC)
+	commentTxManager := repository.NewTxManager(db, func(tx *sql.Tx) domain.CommentRepository {
+		return repository.NewCommentRepository(tx)
+	})
+
+	commentUC := usecase.NewCommentUseCase(commentTxManager)
+
+	h := handler.NewHandler(itemUC, ownershipUC, transactionUC, fileUC, commentUC)
 	openapi.RegisterHandlers(e, h)
 
 	e.Logger.Fatal(e.Start(":3001"))

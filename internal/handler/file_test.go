@@ -146,7 +146,7 @@ func TestPostFile(t *testing.T) {
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
-			h := handler.NewHandler(nil, nil, nil, uc)
+			h := handler.NewHandler(nil, nil, nil, uc, nil)
 			openapi.RegisterHandlers(e, h)
 
 			var body bytes.Buffer
@@ -263,7 +263,7 @@ func TestGetFile(t *testing.T) {
 
 			e := echo.New()
 			e.Use(middleware.AuthMiddleware)
-			h := handler.NewHandler(nil, nil, nil, uc)
+			h := handler.NewHandler(nil, nil, nil, uc, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)

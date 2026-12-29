@@ -356,7 +356,7 @@ func TestPostOwnership(t *testing.T) {
 
 			authorizer := usecase.NewAuthorizer(groups)
 			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
-			h := NewHandler(nil, ownershipUC, nil, nil)
+			h := NewHandler(nil, ownershipUC, nil, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
@@ -655,7 +655,7 @@ func TestPatchOwnership(t *testing.T) {
 			groups := mock_domain.NewMockGroupRepository(ctrl)
 			authorizer := usecase.NewAuthorizer(groups)
 			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
-			h := NewHandler(nil, ownershipUC, nil, nil)
+			h := NewHandler(nil, ownershipUC, nil, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
@@ -859,7 +859,7 @@ func TestDeleteOwnership(t *testing.T) {
 			groups := mock_domain.NewMockGroupRepository(ctrl)
 			authorizer := usecase.NewAuthorizer(groups)
 			ownershipUC := usecase.NewOwnershipUseCase(nil, manager, authorizer)
-			h := NewHandler(nil, ownershipUC, nil, nil)
+			h := NewHandler(nil, ownershipUC, nil, nil, nil)
 			openapi.RegisterHandlers(e, h)
 
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
