@@ -453,6 +453,12 @@ type GetItemsParams struct {
 	Sortby *string `form:"sortby,omitempty" json:"sortby,omitempty"`
 }
 
+// PostCommentJSONBody defines parameters for PostComment.
+type PostCommentJSONBody struct {
+	// Content Example: 面白い本でした！
+	Content string `json:"content"`
+}
+
 // DeleteOwnershipParams defines parameters for DeleteOwnership.
 type DeleteOwnershipParams struct {
 	// OwnerKind 所有者の種類(user or group)
@@ -523,7 +529,7 @@ type PostItemJSONRequestBody = ItemPostRequest
 type PatchItemJSONRequestBody = ItemPostRequest
 
 // PostCommentJSONRequestBody defines body for PostComment for application/json ContentType.
-type PostCommentJSONRequestBody = Comment
+type PostCommentJSONRequestBody PostCommentJSONBody
 
 // PatchOwnershipJSONRequestBody defines body for PatchOwnership for application/json ContentType.
 type PatchOwnershipJSONRequestBody = Ownership

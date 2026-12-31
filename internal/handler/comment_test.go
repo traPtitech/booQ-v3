@@ -69,27 +69,6 @@ func TestPostComment(t *testing.T) {
 			}`,
 		},
 		{
-			name:       "success: matching itemId and userId in body",
-			path:       "/items/7/comments",
-			userHeader: "kavos",
-			body:       `{"itemId": 7, "userId": "kavos", "content": "面白い本でした！"}`,
-			setup: func(repo *mock_domain.MockCommentRepository) {
-				repo.EXPECT().
-					Create(gomock.Any(), input).
-					Return(&created, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantBody: `{
-				"id": 1,
-				"itemId": 7,
-				"userId": "kavos",
-				"content": "面白い本でした！",
-				"createdAt": "2026-01-01T00:00:00Z",
-				"updatedAt": "2026-01-01T00:00:00Z",
-				"deletedAt": null
-			}`,
-		},
-		{
 			name:       "success: empty content",
 			path:       "/items/7/comments",
 			userHeader: "kavos",
@@ -115,6 +94,40 @@ func TestPostComment(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantBody: `{
 				"id": 2,
+				"itemId": 7,
+				"userId": "kavos",
+				"content": "",
+				"createdAt": "2026-01-01T00:00:00Z",
+				"updatedAt": "2026-01-01T00:00:00Z",
+				"deletedAt": null
+			}`,
+		},
+		{
+			name:       "success: omitted content defaults to empty",
+			path:       "/items/7/comments",
+			userHeader: "kavos",
+			body:       `{}`,
+			setup: func(repo *mock_domain.MockCommentRepository) {
+				emptyInput := domain.Comment{
+					ItemID: 7,
+					UserID: "kavos",
+					Text:   "",
+				}
+				emptyCreated := domain.Comment{
+					ID:        3,
+					ItemID:    7,
+					UserID:    "kavos",
+					Text:      "",
+					CreatedAt: now,
+					UpdatedAt: now,
+				}
+				repo.EXPECT().
+					Create(gomock.Any(), emptyInput).
+					Return(&emptyCreated, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantBody: `{
+				"id": 3,
 				"itemId": 7,
 				"userId": "kavos",
 				"content": "",
@@ -159,30 +172,6 @@ func TestPostComment(t *testing.T) {
 			body:       `{"content": "面白い本でした！"}`,
 			wantStatus: http.StatusBadRequest,
 			wantBody:   `{"message": "不正なitemIDです"}`,
-		},
-		{
-			name:       "failure: mismatched itemId in body",
-			path:       "/items/7/comments",
-			userHeader: "kavos",
-			body:       `{"itemId": 8, "content": "面白い本でした！"}`,
-			wantStatus: http.StatusBadRequest,
-			wantBody:   `{"message": "itemIdが違います"}`,
-		},
-		{
-			name:       "failure: mismatched userId in body",
-			path:       "/items/7/comments",
-			userHeader: "kavos",
-			body:       `{"userId": "other", "content": "面白い本でした！"}`,
-			wantStatus: http.StatusBadRequest,
-			wantBody:   `{"message": "userIdがログインユーザーと一致しません"}`,
-		},
-		{
-			name:       "failure: missing content",
-			path:       "/items/7/comments",
-			userHeader: "kavos",
-			body:       `{}`,
-			wantStatus: http.StatusBadRequest,
-			wantBody:   `{"message": "contentは必須です"}`,
 		},
 		{
 			name:       "failure: item not found",
