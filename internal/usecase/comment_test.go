@@ -52,11 +52,10 @@ func TestCreateComment(t *testing.T) {
 			},
 		},
 		{
-			name:     "success: override UserID with authenticated user",
+			name:     "success: fill empty UserID with authenticated user",
 			authUser: new("kavos"),
 			input: domain.Comment{
 				ItemID: 7,
-				UserID: "other",
 				Text:   "面白い本でした！",
 			},
 			wantSave: domain.Comment{
@@ -72,6 +71,17 @@ func TestCreateComment(t *testing.T) {
 				CreatedAt: now,
 				UpdatedAt: now,
 			},
+		},
+		{
+			name:     "failure: mismatched UserID",
+			authUser: new("kavos"),
+			input: domain.Comment{
+				ItemID: 7,
+				UserID: "other",
+				Text:   "面白い本でした！",
+			},
+			skipRepo: true,
+			wantErr:  domain.ErrForbidden,
 		},
 		{
 			name: "failure: missing authenticated user",

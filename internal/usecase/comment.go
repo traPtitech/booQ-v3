@@ -24,6 +24,9 @@ func (u *commentUseCase) CreateComment(ctx context.Context, comment domain.Comme
 	if !ok || userID == "" {
 		return nil, domain.ErrForbidden
 	}
+	if comment.UserID != "" && comment.UserID != userID {
+		return nil, domain.ErrForbidden
+	}
 
 	if comment.ItemID <= 0 {
 		return nil, domain.ErrInvalidItemID
