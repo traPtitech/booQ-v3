@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type Comment struct {
 	ID        int
@@ -13,5 +16,5 @@ type Comment struct {
 }
 
 type CommentRepository interface {
-	Create(comment *Comment) (*Comment, error)
+	Create(ctx context.Context, comment Comment) (*Comment, error)
 }

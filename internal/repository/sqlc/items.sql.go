@@ -117,43 +117,6 @@ func (q *Queries) GetItemByID(ctx context.Context, id int64) (GetItemByIDRow, er
 	return i, err
 }
 
-const listItemComments = `-- name: ListItemComments :many
-SELECT id, item_id, user_id, text, created_at, updated_at, deleted_at FROM comments
-WHERE item_id = ? AND deleted_at IS NULL
-ORDER BY created_at, id
-`
-
-func (q *Queries) ListItemComments(ctx context.Context, itemID int64) ([]Comment, error) {
-	rows, err := q.db.QueryContext(ctx, listItemComments, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Comment
-	for rows.Next() {
-		var i Comment
-		if err := rows.Scan(
-			&i.ID,
-			&i.ItemID,
-			&i.UserID,
-			&i.Text,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.DeletedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listItemLikes = `-- name: ListItemLikes :many
 SELECT item_id, user_id FROM likes WHERE item_id = ? ORDER BY user_id
 `

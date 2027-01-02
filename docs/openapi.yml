@@ -195,10 +195,17 @@ paths:
           required: true
           description: "物品ID"
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/comment"
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  example: "面白い本でした！"
+              required:
+                - content
       responses:
         "200":
           description: "OK"

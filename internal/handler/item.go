@@ -114,15 +114,7 @@ func toOpenAPIItemDetail(detail *domain.ItemDetail) openapi.ItemDetail {
 
 	comments := make([]openapi.Comment, 0, len(detail.Comments))
 	for _, comment := range detail.Comments {
-		comments = append(comments, openapi.Comment{
-			Id:        &comment.ID,
-			ItemId:    &comment.ItemID,
-			UserId:    &comment.UserID,
-			Content:   &comment.Text,
-			CreatedAt: &comment.CreatedAt,
-			UpdatedAt: &comment.UpdatedAt,
-			DeletedAt: nullable.NewNullNullable[time.Time](),
-		})
+		comments = append(comments, toOpenAPIComment(comment))
 	}
 
 	likes := make([]openapi.Like, 0, len(detail.Likes))

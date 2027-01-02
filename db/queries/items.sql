@@ -39,11 +39,6 @@ INSERT INTO tags (item_id, name) VALUES (?, ?);
 -- name: DeleteItemTags :exec
 DELETE FROM tags WHERE item_id = ?;
 
--- name: ListItemComments :many
-SELECT * FROM comments
-WHERE item_id = ? AND deleted_at IS NULL
-ORDER BY created_at, id;
-
 -- name: ListItemLikes :many
 SELECT * FROM likes WHERE item_id = ? ORDER BY user_id;
 
